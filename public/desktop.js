@@ -47,7 +47,7 @@ route(/^#\/updates$/, async () => {
   const info = D ? await D.info() : null;
   el.innerHTML = `<div class="panel"><h2>Version</h2><div class="kv"><div>FieldPlan on the main computer</div><div><b>${esc(v.version)}</b></div>${info ? `<div>This computer</div><div><b>${esc(info.version)}</b> (${info.mode === 'server' ? 'main computer' : 'workstation'})</div>` : ''}</div>
       ${D ? '<p><button class="btn primary" id="chk">Check for updates now</button></p>' : '<p class="small muted">Updates are installed through the FieldPlan desktop app. Phones and browsers always get the latest version automatically from the main computer.</p>'}
-      <p class="small muted">FieldPlan checks for updates every 4 hours. When a new version is available, everyone using the desktop app sees a message and chooses when to install it. On the main computer a backup is made automatically before installing.</p></div>
+      <p class="small muted">FieldPlan checks for updates when it starts and every 12 hours. When a new version is available, everyone using the desktop app sees a message and chooses when to install it. On the main computer a backup is made automatically before installing.</p></div>
     ${ME.role === 'admin' ? `<div class="panel"><h2>Update source</h2><p class="small">Where FieldPlan looks for new versions. Normally this is set already; only change it if your supplier tells you to.</p>
       <div class="flex"><input id="us" value="${esc(v.update_source || '')}" placeholder="e.g. github:yourcompany/fieldplan or https://updates.example.com/fieldplan"><button class="btn" id="uss">Save</button></div></div>` : ''}`;
   if ($('#chk')) $('#chk').onclick = () => D.checkUpdates();

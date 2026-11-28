@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.1
+- FieldPlan now checks for updates every 12 hours (and at start-up) instead of every 4 hours
+
 ## 1.2.0
 - Light and dark mode (Light / Dark / Automatic), remembered per user
 - Manuals: knowledge base with FieldPlan manual, product manuals and PDF attachments, also in the mechanic app

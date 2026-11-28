@@ -2,7 +2,7 @@
 
 Updates are built and published **automatically by GitHub** (repository `Fearless96/fieldplan`).
 You don't need a token or a build computer. All installed FieldPlan apps (main computer and workstations) then show
-**"FieldPlan x.y.z is available — Install now / Later / Skip"** within 4 hours, and each user chooses when to install.
+**"FieldPlan x.y.z is available — Install now / Later / Skip"** within 12 hours (or right away when FieldPlan is started), and each user chooses when to install.
 On the main computer, a backup is made automatically before installing. Phones and browsers get the new version from the main computer automatically.
 
 ## Publishing a new version

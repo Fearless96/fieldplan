@@ -201,7 +201,7 @@ async function configureUpdater() {
   autoUpdater.on('update-downloaded', () => { updateState.status = 'downloaded'; broadcastUpdate(); installDownloaded(); });
   autoUpdater.on('error', (e) => { log('update error', e?.message); if (['checking', 'downloading'].includes(updateState.status)) { updateState.status = 'error'; updateState.error = 'Could not get the update: ' + (e?.message || '').split('\n')[0]; broadcastUpdate(); } });
   setTimeout(() => checkForUpdates(false), process.env.FIELDPLAN_DEV_UPDATES ? 2000 : 15000);
-  setInterval(() => checkForUpdates(false), 4 * 3600e3);
+  setInterval(() => checkForUpdates(false), 12 * 3600e3); // every 12 hours
 }
 async function checkForUpdates(manual) {
   if (!autoUpdater) { if (manual) dialog.showMessageBox({ message: 'Updates are not available in this version.' }); return; }

@@ -6,7 +6,7 @@
 //   npm run release -- minor | major | 1.4.0
 //
 // Publishing needs (once): release.config.json filled in and a GitHub token in the GH_TOKEN environment variable.
-// After publishing, every FieldPlan desktop app sees "Update available" within 4 hours and the users choose when to install.
+// After publishing, every FieldPlan desktop app sees "Update available" within 12 hours and the users choose when to install.
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
