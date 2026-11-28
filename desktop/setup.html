@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>FieldPlan setup</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #eef2f6; color: #1f2a36; font-size: 14px; }
+  header { background: #1d3b5a; color: #fff; padding: 18px 24px; display: flex; align-items: center; gap: 12px; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  main { padding: 20px 24px; max-width: 760px; margin: 0 auto; }
+  .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+  .card { background: #fff; border: 2px solid #dbe2ea; border-radius: 10px; padding: 16px; cursor: pointer; }
+  .card.sel { border-color: #2f7fc1; box-shadow: 0 0 0 3px rgba(47,127,193,.15); }
+  .card h2 { margin: 0 0 6px; font-size: 16px; } .card p { margin: 0; color: #6b7a8a; font-size: 13px; line-height: 1.45; }
+  .panel { background: #fff; border: 1px solid #dbe2ea; border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+  label { display: block; margin-bottom: 12px; } label > span { display: block; font-size: 12px; color: #6b7a8a; margin-bottom: 4px; font-weight: 500; }
+  input[type=text], input[type=number] { width: 100%; padding: 8px 10px; border: 1px solid #c5d0dc; border-radius: 5px; font-size: 14px; font-family: inherit; }
+  .row { display: flex; gap: 8px; } .row input { flex: 1; }
+  button { padding: 8px 14px; border: 1px solid #c5d0dc; background: #fff; border-radius: 5px; font-size: 14px; cursor: pointer; font-family: inherit; }
+  button.primary { background: #2f7fc1; border-color: #2f7fc1; color: #fff; padding: 11px 22px; font-size: 15px; }
+  .srv { padding: 10px 12px; border: 1px solid #dbe2ea; border-radius: 6px; margin-bottom: 6px; cursor: pointer; display: flex; justify-content: space-between; }
+  .srv:hover, .srv.sel { background: #eaf3fc; border-color: #2f7fc1; }
+  .hint { font-size: 12px; color: #6b7a8a; } .ok { color: #2e8b57; } .bad { color: #c8423b; }
+  .hidden { display: none; } .warn { background: #fff7d6; border: 1px solid #e9cf6b; padding: 8px 10px; border-radius: 6px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header><img src="../public/icon.svg" width="34" alt=""><h1>Welcome to FieldPlan</h1></header>
+<main>
+  <p>How is this computer used?</p>
+  <div class="choice">
+    <div class="card" data-mode="server"><h2>🖥 Main computer</h2><p>The office computer where all data is stored. Other computers and the mechanics' phones connect to this one. Install FieldPlan like this on <b>one</b> computer that is usually switched on.</p></div>
+    <div class="card" data-mode="workstation"><h2>💻 Workstation</h2><p>An extra office computer (planning, administration, …). Connects to the main computer on the office network. Data is not stored here.</p></div>
+  </div>
+
+  <div id="server" class="hidden">
+    <div class="panel">
+      <label><span>Data folder (database, attachments, backups)</span><div class="row"><input type="text" id="dataDir"><button id="pickData">Browse…</button></div>
+        <div class="hint">Already used FieldPlan.exe before? Choose its <b>data</b> folder to keep all your data.</div></label>
+      <label><span>Second backup location (strongly recommended)</span><div class="row"><input type="text" id="backupDir" placeholder="USB disk, NAS or OneDrive/Dropbox folder"><button id="pickBackup">Browse…</button></div>
+        <div class="hint">Backups are made automatically. A copy on another disk or in the cloud protects you if this computer breaks or is stolen.</div></label>
+      <label><span>Network port</span><input type="number" id="port" value="3000" style="width:120px"></label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="autostart" checked> Start FieldPlan automatically when Windows starts (in the background)</label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="demo"> Fill with demo data (only to try FieldPlan out — leave off for real use)</label>
+      <div class="hint">First sign-in: username <b>admin</b>, password <b>admin</b>. You are asked to choose your own password straight away.</div>
+    </div>
+  </div>
+
+  <div id="workstation" class="hidden">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b>Main computers found on this network</b><button id="rescan">Search again</button></div>
+      <div id="found" style="margin-top:10px"><span class="hint">Searching…</span></div>
+      <label style="margin-top:12px"><span>Or enter the address of the main computer</span><div class="row"><input type="text" id="url" placeholder="http://192.168.1.20:3000"><button id="test">Test</button></div><div id="testRes" class="hint"></div></label>
+    </div>
+  </div>
+
+  <div id="err" class="warn hidden"></div>
+  <div style="text-align:right;margin-top:10px"><button class="primary" id="go" disabled>Start FieldPlan</button></div>
+</main>
+<script>
+  const D = window.fieldplanDesktop;
+  const $ = (s) => document.querySelector(s);
+  let mode = null;
+  (async () => {
+    const info = await D.info();
+    $('#dataDir').value = info.dataDir || info.defaultDataDir;
+    $('#port').value = info.port || 3000;
+    $('#autostart').checked = info.autostart !== false;
+    if (info.mode) select(info.mode);
+    if (info.mode === 'workstation') $('#url').value = info.serverUrl || '';
+  })();
+  function select(m) {
+    mode = m;
+    document.querySelectorAll('.card').forEach((c) => c.classList.toggle('sel', c.dataset.mode === m));
+    $('#server').classList.toggle('hidden', m !== 'server');
+    $('#workstation').classList.toggle('hidden', m !== 'workstation');
+    $('#go').disabled = false;
+    if (m === 'workstation') scan();
+  }
+  document.querySelectorAll('.card').forEach((c) => (c.onclick = () => select(c.dataset.mode)));
+  $('#pickData').onclick = async () => { const p = await D.pickFolder(); if (p) $('#dataDir').value = p; };
+  $('#pickBackup').onclick = async () => { const p = await D.pickFolder(); if (p) $('#backupDir').value = p; };
+  async function scan() {
+    $('#found').innerHTML = '<span class="hint">Searching…</span>';
+    const list = await D.discover();
+    $('#found').innerHTML = list.filter((s) => s.address !== '127.0.0.1' || list.length === 1).map((s) => `<div class="srv" data-url="${s.url}"><span><b>${esc(s.name)}</b><br><span class="hint">${s.url}</span></span><span class="hint">v${esc(s.version)}</span></div>`).join('') || '<span class="hint">No main computer found automatically. Make sure FieldPlan runs on the main computer, or enter its address below.</span>';
+    document.querySelectorAll('.srv').forEach((d) => (d.onclick = () => { document.querySelectorAll('.srv').forEach((x) => x.classList.toggle('sel', x === d)); $('#url').value = d.dataset.url; $('#testRes').textContent = ''; }));
+    const first = document.querySelector('.srv'); if (first && !$('#url').value) first.click();
+  }
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  $('#rescan').onclick = scan;
+  const normUrl = (u) => { u = u.trim(); if (!u) return ''; if (!/^https?:\/\//.test(u)) u = 'http://' + u; if (!/:\d+/.test(u.replace(/^https?:\/\//, '')) && !/^https:/.test(u)) u += ':3000'; return u.replace(/\/+$/, ''); };
+  $('#test').onclick = async () => { const r = await D.testServer(normUrl($('#url').value)); $('#testRes').innerHTML = r.ok ? `<span class="ok">✓ Connected to FieldPlan ${esc(r.version)}</span>` : `<span class="bad">✗ ${esc(r.error)}</span>`; };
+  $('#go').onclick = async () => {
+    $('#err').classList.add('hidden');
+    const cfg = { mode };
+    if (mode === 'server') { Object.assign(cfg, { dataDir: $('#dataDir').value.trim(), backupDir: $('#backupDir').value.trim(), port: Number($('#port').value) || 3000, autostart: $('#autostart').checked, demo: $('#demo').checked }); }
+    else {
+      cfg.serverUrl = normUrl($('#url').value);
+      const r = await D.testServer(cfg.serverUrl);
+      if (!r.ok) { $('#err').textContent = 'Cannot connect to ' + (cfg.serverUrl || '(no address)') + ': ' + r.error; $('#err').classList.remove('hidden'); return; }
+    }
+    $('#go').disabled = true; $('#go').textContent = 'Starting…';
+    await D.saveSetup(cfg);
+  };
+</script>
+</body>
+</html>

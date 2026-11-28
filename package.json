@@ -1,0 +1,94 @@
+{
+  "name": "fieldplan",
+  "version": "1.2.0",
+  "description": "FieldPlan - work orders, planning, quotations, invoicing",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "node server.js",
+    "desktop": "electron .",
+    "reset": "rm -f data/fieldplan.db* && node -e \"require('./lib/db')\"",
+    "build:exe": "node scripts/build-exe.js",
+    "build:host": "node scripts/build-exe.js --host",
+    "build:win": "node scripts/release.js --no-publish",
+    "release": "node scripts/release.js"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "bcryptjs": "2.4.3",
+    "electron-updater": "6.8.11",
+    "express": "4.22.3",
+    "multer": "1.4.4",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "electron": "45.3.2",
+    "electron-builder": "26.18.1",
+    "esbuild": "0.28.2",
+    "postject": "1.0.0-alpha.6"
+  },
+  "productName": "FieldPlan",
+  "author": "FieldPlan",
+  "fieldplan": {
+    "updateSource": "github:Fearless96/fieldplan"
+  },
+  "build": {
+    "appId": "nl.fieldplan.app",
+    "productName": "FieldPlan",
+    "copyright": "FieldPlan",
+    "directories": {
+      "output": "release",
+      "buildResources": "desktop/build"
+    },
+    "files": [
+      "server.js",
+      "lib/**",
+      "public/**",
+      "desktop/**",
+      "!desktop/build/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "desktop/build/bin",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "public/icon-256.png",
+      "executableName": "FieldPlan"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "FieldPlan",
+      "include": "desktop/build/installer.nsh",
+      "artifactName": "FieldPlan-Setup-${version}.exe",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "${env.FIELDPLAN_GH_OWNER}",
+        "repo": "${env.FIELDPLAN_GH_REPO}",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

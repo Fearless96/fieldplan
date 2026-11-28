@@ -1,0 +1,37 @@
+# Builds the Windows installer and publishes it as a GitHub release whenever a version tag (v1.2.0, v1.2.1, …) is pushed.
+# Every installed FieldPlan app checks these releases and offers the update to its users.
+name: Build & publish FieldPlan
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Check that the tag matches the version in package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          v="v$(node -p "require('./package.json').version")"
+          if [ "$v" != "$GITHUB_REF_NAME" ]; then echo "Tag $GITHUB_REF_NAME does not match package.json version $v"; exit 1; fi
+
+      - name: Build installer and publish the update
+        run: node scripts/release.js --ci
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

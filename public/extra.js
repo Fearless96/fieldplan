@@ -1,0 +1,271 @@
+/* FieldPlan — import, payment holds, backups, remote access, measurements */
+'use strict';
+
+// ---------- data sheets / measurements (shared by office + mechanic) ----------
+let _forms = null;
+async function measurementForms(force) { if (!_forms || force) _forms = await api.get('/api/measurement-forms'); return _forms; }
+const formFields = (f) => parseJson(f?.fields_json, []);
+const FIELD_TYPES = [['text', 'Text'], ['number', 'Number'], ['select', 'Choice list'], ['checkbox', 'Yes / no'], ['date', 'Date'], ['textarea', 'Long text'], ['heading', '— Section heading —'], ['note', '— Fixed text / instruction —']];
+const WIDTHS = [['full', 'Full width'], ['twothirds', '2/3'], ['half', '1/2'], ['third', '1/3']];
+const SPAN = { full: 6, twothirds: 4, half: 3, third: 2 };
+
+function measurementView(m, forms) {
+  const f = forms.find((x) => x.id === m.form_id);
+  const data = parseJson(m.data_json);
+  const fields = f ? formFields(f) : Object.keys(data).map((k) => ({ key: k, label: k }));
+  const rows = fields.map((x) => {
+    if (x.type === 'heading') return `<div class="kv-h">${esc(x.label)}</div>`;
+    if (x.type === 'note') return '';
+    const v = data[x.key];
+    if (v === undefined || v === '' || v === false || v === null) return '';
+    return `<div>${esc(x.label)}</div><div><b>${x.type === 'checkbox' ? '✓' : nl2br(String(v))}</b>${x.unit ? ' ' + esc(x.unit) : ''}</div>`;
+  }).join('').replace(/(<div class="kv-h">[^<]*<\/div>)(?=<div class="kv-h">|$)/g, '');
+  return `<div class="m-card meas" data-mid="${m.id}" style="border-left:5px solid ${esc(f?.color || 'var(--accent-2)')}"><div class="flex wrap"><b>📋 ${esc(m.form_name)}</b>${m.label ? `<span>— ${esc(m.label)}</span>` : ''}<span class="grow"></span>
+    ${m.customer_visible ? '<span class="badge sent">on customer copy</span>' : '<span class="badge">internal</span>'}<span class="small muted">${esc(m.user_name || '')} · ${fmt.dt(m.updated_at)}${m.wo_number ? ' · ' + esc(m.wo_number) : ''}</span></div>
+    <div class="kv small" style="margin-top:6px">${rows || '<div class="muted">No values</div>'}</div><div class="flex wrap" style="margin-top:6px" data-acts><a class="btn sm" target="_blank" href="/print/datasheet/${m.id}">🖨 Print / PDF</a></div></div>`;
+}
+// Form for filling in a data sheet. Layout follows the designer (sections, widths).
+function sheetFieldsHtml(fields, data) {
+  return fields.map((x) => {
+    const v = data[x.key]; const name = `mf:${x.key}`; const span = `grid-column:span ${SPAN[x.width] || 6}`;
+    const req = x.required ? ' *' : '';
+    if (x.type === 'heading') return `<h3 class="sheet-h" style="grid-column:span 6">${esc(x.label)}</h3>`;
+    if (x.type === 'note') return `<div class="small muted" style="grid-column:span 6;margin-bottom:8px">${esc(x.label)}</div>`;
+    if (x.type === 'checkbox') return `<label class="check" style="${span};margin:8px 0"><input type="checkbox" name="${name}" ${v ? 'checked' : ''}> ${esc(x.label)}</label>`;
+    if (x.type === 'select') return `<label class="f" style="${span}"><span>${esc(x.label)}${req}</span><select name="${name}" ${x.required ? 'required' : ''}><option value=""></option>${(x.options || []).map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+    if (x.type === 'textarea') return `<label class="f" style="${span}"><span>${esc(x.label)}${req}</span><textarea name="${name}" rows="2" ${x.required ? 'required' : ''}>${esc(v)}</textarea></label>`;
+    return `<label class="f" style="${span}"><span>${esc(x.label)}${x.unit ? ` (${esc(x.unit)})` : ''}${req}</span><input name="${name}" ${x.required ? 'required' : ''} type="${x.type === 'number' ? 'number' : x.type === 'date' ? 'date' : 'text'}" ${x.type === 'number' ? 'step="any" inputmode="decimal"' : ''} value="${esc(v)}"></label>`;
+  }).join('');
+}
+function measurementDialog({ m = null, forms, onSave, onDelete }) {
+  let form = m ? forms.find((f) => f.id === m.form_id) : forms[0];
+  const data = m ? parseJson(m.data_json) : {};
+  const drawFields = (el) => { $('#mf', el).innerHTML = sheetFieldsHtml(formFields(form), data); };
+  modal({ title: m?.id ? 'Edit data sheet' : 'New data sheet / measurement', wide: true,
+    body: `<div class="form-grid"><label class="f"><span>Data sheet</span><select id="mfForm" ${m?.id ? 'disabled' : ''}>${forms.map((f) => `<option value="${f.id}" ${f.id === form?.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>
+      <label class="f"><span>Label (e.g. room, façade, window no.)</span><input id="mfLabel" value="${esc(m?.label || '')}"></label>
+      <label class="check wide"><input type="checkbox" id="mfVis" ${m?.customer_visible ? 'checked' : ''}> Show on the customer's copy of the work order</label></div>
+      <div class="sheet-grid" id="mf"></div>`,
+    onOpen: (el) => { drawFields(el); $('#mfForm', el).onchange = (e) => { form = forms.find((f) => f.id == e.target.value); drawFields(el); }; },
+    buttons: [...(m?.id && onDelete ? [{ label: 'Delete', cls: 'danger', onClick: async (c) => { if (await confirmBox('Delete this data sheet?', 'Delete', 'danger')) { await onDelete(); c(); } } }] : []), { label: 'Cancel' },
+      { label: 'Save', cls: 'primary', onClick: async (c, el) => {
+        readForm($('#mf', el)); // checks required fields and points at the missing one
+        const out = {};
+        for (const i of $$('[name^="mf:"]', el)) { const k = i.name.slice(3); out[k] = i.type === 'checkbox' ? i.checked : i.type === 'number' ? (i.value === '' ? '' : Number(i.value)) : i.value; }
+        await onSave({ form_id: form?.id, label: $('#mfLabel', el).value, customer_visible: $('#mfVis', el).checked ? 1 : 0, data: out });
+        c(); toast('Saved', 'ok');
+      } }] });
+}
+async function measurementsPanel(el, { list, woId, objectId, canAdd, canEditFn, reload }) {
+  const forms = await measurementForms();
+  el.innerHTML = `${canAdd ? '<button class="btn primary" id="mAdd" style="margin-bottom:10px">📋 Fill in data sheet / measurement</button>' : ''}
+    ${list.length ? list.map((m) => measurementView(m, forms)).join('') : '<div class="empty">No data sheets or measurements recorded yet</div>'}`;
+  if ($('#mAdd', el)) $('#mAdd', el).onclick = () => measurementDialog({ forms, onSave: async (d) => { await api.post(woId ? `/api/workorders/${woId}/measurements` : `/api/objects/${objectId}/measurements`, d); reload(); } });
+  $$('.meas', el).forEach((card) => {
+    const m = list.find((x) => x.id == card.dataset.mid);
+    if (canEditFn(m)) {
+      $('[data-acts]', card).insertAdjacentHTML('afterbegin', `<button class="btn sm" data-edit>Edit</button>${woId ? '<button class="btn sm" data-copy>Copy</button>' : ''}`);
+      $('[data-edit]', card).onclick = () => measurementDialog({ m, forms, onSave: async (d) => { await api.put('/api/measurements/' + m.id, d); reload(); }, onDelete: async () => { await api.del('/api/measurements/' + m.id); reload(); } });
+      if ($('[data-copy]', card)) $('[data-copy]', card).onclick = () => measurementDialog({ m: { ...m, id: null, label: m.label + ' (copy)' }, forms, onSave: async (d) => { await api.post(`/api/workorders/${woId}/measurements`, { ...d, form_id: m.form_id }); reload(); } });
+    }
+  });
+}
+
+// ---------- data sheet designer ----------
+route(/^#\/measurement-forms$/, () => go('#/datasheets'));
+route(/^#\/datasheets$/, async () => {
+  const el = page('Data sheets & forms', '<button class="btn primary" id="nf">+ New data sheet</button>');
+  const forms = await api.get('/api/measurement-forms?all=1');
+  el.innerHTML = `<p class="muted">Design your own data sheets: sections, fields, units and column widths. Mechanics fill them in on the phone (e.g. measurements and settings of sunblind systems); every filled sheet is stored with the location and can be printed or saved as PDF.</p>
+    <div class="panel flush"><table class="list"><tbody>${forms.map((f) => `<tr class="click" data-id="${f.id}"><td style="width:8px;background:${esc(f.color || 'var(--accent-2)')}"></td><td><b>${esc(f.name)}</b>${f.description ? `<div class="small muted">${esc(f.description)}</div>` : ''}</td><td>${formFields(f).filter((x) => !['heading', 'note'].includes(x.type)).length} fields</td><td>${f.active ? '' : '<span class="badge">inactive</span>'}</td><td><a class="btn sm" target="_blank" href="/print/datasheet-blank/${f.id}" onclick="event.stopPropagation()">🖨 Empty sheet</a></td></tr>`).join('')}</tbody></table></div>`;
+  $$('tr[data-id]', el).forEach((tr) => (tr.onclick = () => go('#/datasheets/' + tr.dataset.id)));
+  $('#nf').onclick = async () => {
+    const r = await api.post('/api/measurement-forms', { name: 'New data sheet', fields: [{ label: 'General', type: 'heading' }, { label: 'Brand', type: 'text', width: 'half' }, { label: 'Type / model', type: 'text', width: 'half' }] });
+    _forms = null; go('#/datasheets/' + r.id);
+  };
+});
+route(/^#\/datasheets\/(\d+)$/, async (id) => {
+  const f = (await api.get('/api/measurement-forms?all=1')).find((x) => x.id == id);
+  if (!f) throw new Error('Data sheet not found');
+  let fields = formFields(f).map((x) => ({ ...x }));
+  const el = page(`Data sheet: ${esc(f.name)}`, `<a class="btn" target="_blank" href="/print/datasheet-blank/${f.id}">🖨 Print empty sheet</a><button class="btn primary" id="save">💾 Save</button>`, '<a href="#/datasheets">Data sheets</a>');
+  el.innerHTML = `<div class="tpl-editor"><div>
+    <div class="panel"><div class="form-grid">
+      <label class="f"><span>Name (shown to mechanics) *</span><input id="fn" value="${esc(f.name)}"></label>
+      <label class="f"><span>Title on the printed sheet</span><input id="ft" value="${esc(f.sheet_title || '')}" placeholder="${esc(f.name)}"></label>
+      <label class="f wide"><span>Description / instruction</span><input id="fd" value="${esc(f.description || '')}"></label>
+      <label class="f"><span>Colour</span><input type="color" id="fc" value="${esc(f.color || '#1f4e8c')}"></label>
+      <label class="f"><span>Text at the bottom</span><input id="ff" value="${esc(f.footer_note || '')}"></label>
+      <label class="check"><input type="checkbox" id="fs" ${f.signature_lines ? 'checked' : ''}> Signature lines</label>
+      <label class="check"><input type="checkbox" id="fa" ${f.active !== 0 ? 'checked' : ''}> Active (mechanics can use it)</label></div></div>
+    <div class="panel"><div class="panel-head"><h2>Fields</h2><div class="actions"><button class="btn sm" id="addH">+ Section</button><button class="btn sm primary" id="addF">+ Field</button></div></div><div id="fl"></div></div>
+  </div><div><iframe id="pv"></iframe></div></div>`;
+  const body = () => ({ name: $('#fn').value.trim(), sheet_title: $('#ft').value, description: $('#fd').value, color: $('#fc').value, footer_note: $('#ff').value, signature_lines: $('#fs').checked ? 1 : 0, active: $('#fa').checked ? 1 : 0, fields });
+  const preview = debounce(async () => { const r = await fetch('/print/datasheet-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body()) }); $('#pv').srcdoc = await r.text(); }, 350);
+  const draw = () => {
+    $('#fl').innerHTML = fields.map((x, i) => {
+      const deco = x.type === 'heading' || x.type === 'note';
+      return `<div class="ds-row ${x.type === 'heading' ? 'is-h' : ''}" data-i="${i}">
+        <div class="flex"><button class="btn icon sm" data-up title="Move up">▲</button><button class="btn icon sm" data-down title="Move down">▼</button>
+        <input data-k="label" value="${esc(x.label)}" placeholder="${x.type === 'heading' ? 'Section title' : x.type === 'note' ? 'Instruction text' : 'Field name'}" class="grow">
+        <button class="btn icon sm danger" data-del title="Remove">✕</button></div>
+        <div class="flex wrap" style="margin-top:5px"><select data-k="type" style="width:auto">${FIELD_TYPES.map(([v, l]) => `<option value="${v}" ${v === (x.type || 'text') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        ${deco ? '' : `<select data-k="width" style="width:auto" title="Width on the sheet">${WIDTHS.map(([v, l]) => `<option value="${v}" ${v === (x.width || 'full') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <input data-k="unit" value="${esc(x.unit || '')}" placeholder="unit (mm, °…)" style="width:110px">
+        <label class="check small"><input type="checkbox" data-k="required" ${x.required ? 'checked' : ''}> required</label>`}
+        ${x.type === 'select' ? `<input data-k="options" value="${esc((x.options || []).join(', '))}" placeholder="choices: A, B, C" class="grow">` : ''}</div></div>`;
+    }).join('') || '<div class="empty">No fields yet</div>';
+    $$('#fl .ds-row').forEach((row) => {
+      const i = Number(row.dataset.i);
+      $$('[data-k]', row).forEach((inp) => {
+        inp.addEventListener(inp.type === 'checkbox' || inp.tagName === 'SELECT' ? 'change' : 'input', () => {
+          const k = inp.dataset.k;
+          fields[i][k] = k === 'options' ? inp.value.split(',').map((s) => s.trim()).filter(Boolean) : inp.type === 'checkbox' ? inp.checked : inp.value;
+          if (k === 'type') draw();
+          preview();
+        });
+      });
+      $('[data-del]', row).onclick = () => { fields.splice(i, 1); draw(); preview(); };
+      $('[data-up]', row).onclick = () => { if (i) { [fields[i - 1], fields[i]] = [fields[i], fields[i - 1]]; draw(); preview(); } };
+      $('[data-down]', row).onclick = () => { if (i < fields.length - 1) { [fields[i + 1], fields[i]] = [fields[i], fields[i + 1]]; draw(); preview(); } };
+    });
+  };
+  draw(); preview();
+  for (const sel of ['#fn', '#ft', '#fd', '#fc', '#ff', '#fs', '#fa']) $(sel).addEventListener('input', preview), $(sel).addEventListener('change', preview);
+  $('#addF').onclick = () => { fields.push({ label: '', type: 'text', width: 'half' }); draw(); preview(); $$('#fl [data-k=label]').pop()?.focus(); };
+  $('#addH').onclick = () => { fields.push({ label: '', type: 'heading' }); draw(); preview(); $$('#fl [data-k=label]').pop()?.focus(); };
+  $('#save').onclick = async () => {
+    if (!$('#fn').value.trim()) return fail(Object.assign(new Error('"Name" is required'), { field: 'fn' }));
+    const empty = fields.findIndex((x) => !String(x.label || '').trim());
+    if (empty >= 0) { const inp = $$('#fl [data-k=label]')[empty]; inp.name = 'emptyfield'; return fail(Object.assign(new Error('Give every field a name (or remove it)'), { field: 'emptyfield' })); }
+    await api.put('/api/measurement-forms/' + f.id, body()); _forms = null; toast('Data sheet saved', 'ok');
+  };
+  $('#fn').name = 'fn';
+});
+
+// ---------- payment holds ----------
+async function holdDialog(c, reload) {
+  modal({ title: c.on_hold ? `Release payment hold — ${c.name}` : `Put ${c.name} on payment hold`,
+    body: c.on_hold ? `<p>On hold since ${fmt.dt(c.hold_since)}${c.hold_reason ? `: <b>${esc(c.hold_reason)}</b>` : ''}.</p><p>Release the hold so new work can be planned again?</p>`
+      : `<p>While on hold, no new work orders or appointments can be planned for this customer${SETTINGS.hold_blocks_quotes === '1' ? ' and no quotations made' : ''}. Mechanics see a warning on existing work orders.</p>
+        <label class="f"><span>Reason</span><input id="hr" value="Unpaid invoices"></label>`,
+    buttons: [{ label: 'Cancel' }, { label: c.on_hold ? 'Release hold' : 'Put on hold', cls: c.on_hold ? 'ok' : 'danger', onClick: async (cl, m) => {
+      await api.post(`/api/customers/${c.id}/hold`, { on_hold: !c.on_hold, reason: $('#hr', m)?.value }); cl(); toast(c.on_hold ? 'Hold released' : 'Customer is on hold', 'ok'); reload();
+    } }] });
+}
+const holdBanner = (h, name) => (h && h.on_hold ? `<div class="hold-banner">⛔ <b>${esc(name || 'Customer')} is on payment hold</b>${h.hold_reason ? ' — ' + esc(h.hold_reason) : ''}. Do not start new work before contacting the administration.</div>` : '');
+route(/^#\/holds$/, async () => {
+  const el = page('Payment holds', '<button class="btn" id="rerun">↻ Check now</button>');
+  const load = async () => {
+    const d = await api.get('/api/holds');
+    el.innerHTML = `<div class="panel"><h2>On hold (${d.on_hold.length})</h2>${d.on_hold.length ? `<table class="list"><thead><tr><th>Customer</th><th>Reason</th><th>Since</th><th class="r">Overdue</th><th></th></tr></thead><tbody>${d.on_hold.map((c) => `<tr><td><a href="#/customers/${c.id}"><b>${esc(c.name)}</b></a><div class="small muted">${esc(c.number)} ${esc(c.city || '')}</div></td><td>${esc(c.hold_reason)}${c.hold_auto ? ' <span class="badge">automatic</span>' : c.hold_by_name ? `<div class="small muted">by ${esc(c.hold_by_name)}</div>` : ''}</td><td>${fmt.dt(c.hold_since)}</td><td class="r">${c.overdue ? fmt.money(c.overdue.amount) : '—'}</td><td>${can('customers.hold') ? `<button class="btn sm ok" data-rel="${c.id}">Release</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No customers on hold</div>'}</div>
+      <div class="panel"><h2>Customers with overdue invoices</h2><p class="small muted">${Number(SETTINGS.auto_hold_days) ? `Customers are put on hold automatically after ${SETTINGS.auto_hold_days} days overdue (Settings).` : 'Automatic hold is off — you can switch it on under Settings.'}</p>
+      ${d.candidates.length ? `<table class="list"><thead><tr><th>Customer</th><th>Invoices</th><th class="r">Days overdue</th><th class="r">Open</th><th></th></tr></thead><tbody>${d.candidates.map((c) => `<tr><td><a href="#/customers/${c.id}"><b>${esc(c.name)}</b></a></td><td class="small">${c.overdue.invoices.map(esc).join(', ')}</td><td class="r">${c.overdue.max_days}</td><td class="r">${fmt.money(c.overdue.amount)}</td><td>${can('customers.hold') ? `<button class="btn sm danger" data-hold="${c.id}">Put on hold</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No overdue invoices 🎉</div>'}</div>`;
+    const all = [...d.on_hold, ...d.candidates];
+    $$('[data-rel],[data-hold]', el).forEach((b) => (b.onclick = () => holdDialog(all.find((c) => c.id == (b.dataset.rel || b.dataset.hold)), load)));
+  };
+  $('#rerun').onclick = async () => { await api.post('/api/holds/run'); load(); };
+  load();
+});
+
+// ---------- import ----------
+route(/^#\/import$/, async () => {
+  const el = page('Import data', '');
+  const LABEL = { customers: 'Customers / relations', objects: 'Objects / locations', items: 'Items / articles', workorders: 'Work orders' };
+  el.innerHTML = `<div class="panel"><h2>1. Choose a file</h2><p class="small muted">Excel (.xlsx) or CSV exported from your current system (for example Admicom, Admicon, Excel lists, other planning software). Use one file per type: customers, objects, items or work orders. Import customers first, so objects and work orders can be linked to them.</p>
+    <div class="dropzone" id="idz">📥 <b>Drop an .xlsx or .csv file here</b> or click to choose<input type="file" id="iin" class="hidden" accept=".xlsx,.csv,.txt"></div>
+    <p class="small">Empty templates: ${Object.entries(LABEL).map(([k, l]) => `<a href="/api/import/template/${k}">${l}</a>`).join(' · ')}</p></div><div id="step2"></div>`;
+  let pv = null;
+  const show = () => {
+    const entity = $('#ient')?.value || pv.entity;
+    const fields = pv.fields[entity]; const sug = pv.suggestions[entity];
+    $('#step2').innerHTML = `<div class="panel"><h2>2. What is in “${esc(pv.name)}”? <span class="muted small">${pv.total} rows</span></h2>
+      <label class="f" style="max-width:320px"><span>Import as</span><select id="ient">${Object.entries(LABEL).map(([k, l]) => `<option value="${k}" ${k === entity ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <h3>3. Match the columns</h3><p class="small muted">Recognised columns are filled in automatically. Check them and change where needed.</p>
+      <div class="form-grid" id="imap">${fields.map((f) => `<label class="f"><span>${esc(f.label)}</span><select data-f="${f.key}"><option value="">— not imported —</option>${pv.headers.map((h, i) => `<option value="${i}" ${sug[f.key] === i ? 'selected' : ''}>${esc(h || 'Column ' + (i + 1))}</option>`).join('')}</select></label>`).join('')}</div>
+      <label class="check"><input type="checkbox" id="iupd" checked> Update existing records (matched on number / code)</label>
+      <h3 style="margin-top:14px">Preview</h3><div style="overflow:auto;max-height:300px"><table class="list"><thead><tr>${pv.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${pv.sample.map((r) => `<tr>${pv.headers.map((_, i) => `<td class="small">${esc(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="flex" style="margin-top:12px"><button class="btn" id="itest">Test run (nothing is saved)</button><button class="btn primary" id="igo">Import ${pv.total} rows</button></div><div id="ires"></div></div>`;
+    $('#ient').onchange = show;
+    const body = (dry) => ({ token: pv.token, entity: $('#ient').value, dry_run: dry, update_existing: $('#iupd').checked, mapping: Object.fromEntries($$('#imap select').filter((s) => s.value !== '').map((s) => [s.dataset.f, Number(s.value)])) });
+    const result = (r) => { $('#ires').innerHTML = `<div class="panel" style="margin:12px 0 0;border-color:${r.dry_run ? 'var(--accent)' : 'var(--ok)'}"><b>${r.dry_run ? 'Test run' : 'Imported'}:</b> ${r.created} new, ${r.updated} updated, ${r.skipped} skipped.${r.errors.length ? `<div class="small" style="margin-top:6px;color:var(--bad)">${r.errors.map(esc).join('<br>')}</div>` : ''}</div>`; };
+    $('#itest').onclick = async () => result(await api.post('/api/import/run', body(true)).catch(fail));
+    $('#igo').onclick = async () => { if (await confirmBox(`Import ${pv.total} rows as ${LABEL[$('#ient').value].toLowerCase()}?`, 'Import')) { const r = await api.post('/api/import/run', body(false)).catch(fail); if (r) { result(r); toast('Import finished', 'ok'); invalidate('customers'); } } };
+  };
+  const upload = async (file) => { const fd = new FormData(); fd.append('file', file); pv = await api('POST', '/api/import/preview', fd); show(); };
+  const dz = $('#idz'), inp = $('#iin');
+  dz.onclick = () => inp.click(); inp.onchange = () => upload(inp.files[0]).catch(fail);
+  dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over');
+  dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('over'); upload(e.dataTransfer.files[0]).catch(fail); };
+});
+
+// ---------- backups ----------
+route(/^#\/backups$/, async () => {
+  const el = page('Backups', '<button class="btn primary" id="bnow">Make backup now</button>');
+  const load = async () => {
+    const d = await api.get('/api/backups');
+    const st = d.status;
+    const ageMin = st.last ? Math.round((Date.now() - new Date(st.last.created)) / 60000) : null;
+    el.innerHTML = `<div class="grid2"><div class="panel"><h2>Status</h2>
+      ${st.last_error ? `<div class="hold-banner">⚠ Last backup failed: ${esc(st.last_error)}</div>` : ''}
+      <div class="kv"><div>Last backup</div><div><b>${st.last ? fmt.dt(st.last.created) + ` (${ageMin < 60 ? ageMin + ' min' : Math.round(ageMin / 60) + ' h'} ago)` : 'none yet'}</b></div>
+      <div>Schedule</div><div>every ${esc(SETTINGS.backup_interval_minutes || 15)} minutes when something changed, at least every hour; kept: everything from the last 24 h, one per day for ${esc(SETTINGS.backup_keep_days || 30)} days, one per week for 6 months</div>
+      <div>Backup folder</div><div class="code small">${esc(d.folder)}</div>
+      <div>Second location</div><div>${d.extra ? `<span class="code small">${esc(d.extra)}</span>${st.extra_error ? `<div style="color:var(--bad)">⚠ ${esc(st.extra_error)}</div>` : st.extra_last ? `<div class="small muted">last copy ${fmt.dt(st.extra_last)}</div>` : ''}` : '<span style="color:var(--bad)">⚠ not set</span>'}</div></div></div>
+      <div class="panel"><h2>Second backup location</h2><p class="small">Backups on the same computer don't help if that computer breaks or is stolen. Choose a second location: an external USB disk, a NAS (\\\\server\\share) or a OneDrive / Dropbox / Google Drive folder. Every backup is copied there too.</p>
+        <div class="flex"><input id="bx" value="${esc(d.extra)}" placeholder="e.g. D:\\Backups or C:\\Users\\Office\\OneDrive\\FieldPlan">${window.fieldplanDesktop ? '<button class="btn" id="bpick">Browse…</button>' : ''}<button class="btn primary" id="bxs">Save</button></div></div></div>
+      <div class="panel flush"><table class="list"><thead><tr><th>Backup</th><th>Type</th><th>Contents</th><th class="r">Size</th><th></th></tr></thead><tbody>
+      ${d.backups.map((b) => `<tr><td>${fmt.dt(b.created)}</td><td><span class="badge">${esc(b.reason)}</span></td><td class="small">${b.counts.customers} customers · ${b.counts.workorders} work orders · ${b.counts.invoices} invoices · ${b.counts.attachments} files</td><td class="r">${fmt.size(b.size)}</td>
+        <td class="nowrap"><a class="btn sm" href="/api/backups/${encodeURIComponent(b.name)}/download">Download</a> <button class="btn sm danger" data-restore="${esc(b.name)}">Restore…</button></td></tr>`).join('') || '<tr><td colspan="5" class="empty">No backups yet</td></tr>'}</tbody></table></div>
+      <div class="panel"><h2>Restore from another location</h2><p class="small">After a crash or on a new computer: point to a backup folder (a folder containing <span class="code">fieldplan.db</span>, e.g. on your USB disk or NAS under FieldPlan-backups\\snapshots\\…).</p>
+        <div class="flex"><input id="rp" placeholder="Folder of the backup">${window.fieldplanDesktop ? '<button class="btn" id="rpick">Browse…</button>' : ''}<button class="btn danger" id="rgo">Restore</button></div></div>`;
+    const restore = async (body, label) => {
+      if (!(await confirmBox(`Restore ${label}? All changes made after that backup are replaced. A backup of the current situation is made first.`, 'Restore', 'danger'))) return;
+      const r = await api.post('/api/backups/restore', body); toast(r.message, 'ok');
+      if (r.restarting) setTimeout(() => location.reload(), 6000);
+    };
+    $$('[data-restore]', el).forEach((b) => (b.onclick = () => restore({ name: b.dataset.restore }, 'the backup of ' + fmt.dt(d.backups.find((x) => x.name === b.dataset.restore).created))));
+    $('#rgo').onclick = () => $('#rp').value && restore({ path: $('#rp').value }, 'from ' + $('#rp').value);
+    $('#bxs').onclick = async () => { SETTINGS = await api.put('/api/settings', { backup_extra_dir: $('#bx').value.trim() }); await api.post('/api/backups'); toast('Saved — backup copied', 'ok'); load(); };
+    if ($('#bpick')) $('#bpick').onclick = async () => { const p = await window.fieldplanDesktop.pickFolder(); if (p) $('#bx').value = p; };
+    if ($('#rpick')) $('#rpick').onclick = async () => { const p = await window.fieldplanDesktop.pickFolder(); if (p) $('#rp').value = p; };
+  };
+  $('#bnow').onclick = async () => { await api.post('/api/backups'); toast('Backup made', 'ok'); load(); };
+  load();
+});
+
+// ---------- remote access ----------
+route(/^#\/remote$/, async () => {
+  const el = page('Remote access for mechanics', '');
+  const r = await api.get('/api/remote');
+  // The settings form is drawn once; only the status panel refreshes, so open dropdowns and typed text are never lost.
+  el.innerHTML = `<div class="grid2"><div class="panel"><h2>How mechanics reach FieldPlan outside the office</h2>
+    <p class="small">FieldPlan runs on your office computer. To use it on 4G/5G or at a customer's Wi-Fi, FieldPlan opens a secure, encrypted connection to Cloudflare (free). No router or firewall settings needed. The office computer must be on and FieldPlan running.</p>
+    <label class="f"><span>Mode</span><select id="rm"><option value="off" ${r.mode === 'off' ? 'selected' : ''}>Off — only on the office network</option><option value="tunnel" ${r.mode === 'tunnel' ? 'selected' : ''}>Permanent address (recommended)</option><option value="quick" ${r.mode === 'quick' ? 'selected' : ''}>Quick test address (changes on every restart)</option></select></label>
+    <div id="rtun" class="${r.mode === 'tunnel' ? '' : 'hidden'}">
+      <ol class="small" style="padding-left:18px;line-height:1.6"><li>Create a free account at <b>dash.cloudflare.com</b> and add your domain (or buy one there, ±€10/year).</li><li>Go to <b>Zero Trust → Networks → Tunnels → Create a tunnel</b> (type “Cloudflared”), name it “FieldPlan”.</li>
+      <li>Copy the <b>token</b> shown in the install command and paste it below (pasting the whole command is fine too).</li><li>Under <b>Public hostname</b> add e.g. <span class="code">planning.yourcompany.nl</span> → service <span class="code">HTTP</span> → <span class="code">localhost:${location.port || 80}</span>.</li><li>Enter that address below and save.</li></ol>
+      <label class="f"><span>Tunnel token ${r.has_token ? '(saved — paste a new one to replace it)' : ''}</span><input id="rt" placeholder="eyJhIjoi…"></label>
+      <label class="f"><span>Public address</span><input id="ru" value="${esc(r.public_url)}" placeholder="https://planning.yourcompany.nl"></label></div>
+    <button class="btn primary" id="rs">Save & connect</button></div>
+    <div class="panel" id="rstat"></div></div>`;
+  const drawStatus = (r) => {
+    const box = $('#rstat'); if (!box) return;
+    const openLog = box.querySelector('details')?.open;
+    box.innerHTML = `<h2>Status</h2><div class="kv"><div>Connection</div><div>${r.mode === 'off' ? 'off' : r.connected ? '<b style="color:var(--ok)">● connected</b>' : r.downloading ? 'downloading connector…' : r.running ? 'connecting…' : '<span style="color:var(--bad)">not connected</span>'}</div>
+      <div>Address for mechanics</div><div>${r.active_url ? `<a href="${esc(r.active_url)}" target="_blank"><b>${esc(r.active_url)}</b></a>` : '—'}</div></div>
+      ${r.error ? `<div class="hold-banner" style="margin-top:8px">${esc(r.error)}</div>` : ''}
+      ${r.qr ? `<div class="flex" style="margin-top:12px"><img src="${r.qr}" style="width:180px;background:#fff;padding:6px;border-radius:6px"><div class="small">Mechanics scan this QR code with their phone camera, sign in once and choose <b>“Add to Home screen”</b>. FieldPlan then opens like an app, without the browser bar, and stays signed in for ${esc(SETTINGS.session_days_mechanic)} days.</div></div>` : ''}
+      <details style="margin-top:10px" ${openLog ? 'open' : ''}><summary class="small muted">Connection log</summary><pre class="small code" style="white-space:pre-wrap">${esc(r.log.join('\n'))}</pre></details>`;
+  };
+  drawStatus(r);
+  $('#rm').onchange = () => $('#rtun').classList.toggle('hidden', $('#rm').value !== 'tunnel');
+  $('#rs').onclick = async () => {
+    await api.put('/api/remote', { mode: $('#rm').value, token: $('#rt')?.value || undefined, public_url: $('#ru')?.value });
+    if ($('#rt')) $('#rt').value = '';
+    toast('Saved — connecting…', 'ok');
+    setTimeout(async () => drawStatus(await api.get('/api/remote')), 3000);
+  };
+  const t = setInterval(async () => { const fresh = await api.get('/api/remote').catch(() => null); if (fresh) drawStatus(fresh); }, 8000);
+  onCleanup(() => clearInterval(t));
+});

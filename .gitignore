@@ -1,0 +1,9 @@
+/node_modules/
+/data/
+/release/
+/build/
+/dist/
+/desktop/build/bin/
+/desktop/build/release-notes.md
+*.log
+.DS_Store

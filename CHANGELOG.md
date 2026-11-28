@@ -1,0 +1,24 @@
+# Changelog
+
+## 1.2.0
+- Light and dark mode (Light / Dark / Automatic), remembered per user
+- Manuals: knowledge base with FieldPlan manual, product manuals and PDF attachments, also in the mechanic app
+- Password vault: encrypted codes and passwords, linked to customers and locations, optionally visible for mechanics, every view logged
+- Data sheet designer: design your own sheets with sections, column widths, units and required fields; print or save filled and empty sheets as PDF
+- Hours are registered per quarter (0.25 = 15 minutes) and filled in automatically from start and end time
+- Clear messages that point at the field that needs attention, instead of technical database errors
+- Pages no longer refresh while you are working in a form or dropdown (e.g. Remote access)
+
+## 1.1.0
+- Windows desktop app with a main computer and workstations; several windows and users at the same time
+- Mechanics can use FieldPlan anywhere (remote access) and install it on their phone as an app; their agenda stays readable without connection
+- Payment hold for customers who don't pay (manual and automatic)
+- Import of customers, objects, items and work orders from Excel/CSV (e.g. exports from Admicom)
+- Custom titles and number formats for quotations and invoices
+- Measurement forms for sunblind systems, roller shutters and screens (types, models, measurements, settings)
+- Automatic backups every 15 minutes with a second backup location, and restore from within the app
+- Administrator can reset passwords; temporary passwords must be changed at the next sign-in
+- Updates are announced in the app; you choose when to install
+
+## 1.0.0
+- First version: work orders, planning board, mechanic app, quotations, invoices, bank, permissions

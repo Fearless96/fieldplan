@@ -1,0 +1,17 @@
+// Small, safe bridge between the FieldPlan pages and the desktop app (no direct Node access for web content)
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('fieldplanDesktop', {
+  info: () => ipcRenderer.invoke('fp:info'),
+  pickFolder: () => ipcRenderer.invoke('fp:pick-folder'),
+  discover: () => ipcRenderer.invoke('fp:discover'),
+  testServer: (url) => ipcRenderer.invoke('fp:test', url),
+  saveSetup: (cfg) => ipcRenderer.invoke('fp:save-setup', cfg),
+  openSetup: () => ipcRenderer.invoke('fp:open-setup'),
+  newWindow: (asOtherUser) => ipcRenderer.invoke('fp:new-window', asOtherUser),
+  updateState: () => ipcRenderer.invoke('fp:update-state'),
+  checkUpdates: () => ipcRenderer.invoke('fp:update-check'),
+  installUpdate: () => ipcRenderer.invoke('fp:update-install'),
+  skipUpdate: () => ipcRenderer.invoke('fp:update-skip'),
+  onUpdate: (cb) => ipcRenderer.on('update-state', (_e, s) => cb(s))
+});
