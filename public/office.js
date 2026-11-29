@@ -222,11 +222,21 @@ route(/^#\/users$/, async () => {
         <td>${u.role === 'admin' ? '<span class="badge accepted">full</span>' : n ? `<span class="badge in_progress">custom (${n} change${n > 1 ? 's' : ''})</span>` : '<span class="badge">role default</span>'}</td>
         <td>${fmt.num(days)} day${Number(days) === 1 ? '' : 's'}${u.session_days ? ' <span class="muted small">(own)</span>' : ''}</td>
         <td>${u.active_sessions ? `${u.active_sessions} device${u.active_sessions > 1 ? 's' : ''} <span class="muted small">until ${fmt.dt(u.session_until)}</span>` : '<span class="muted">—</span>'}</td>
-        <td>${u.active ? 'Active' : '<span class="muted">Disabled</span>'}</td></tr>`;
+        <td class="nowrap" data-nosel><label class="switch" title="${u.id === ME.id ? 'You cannot deactivate your own account' : u.active ? 'Active — click to deactivate' : 'Deactivated — click to activate'}"><input type="checkbox" data-active="${u.id}" ${u.active ? 'checked' : ''} ${u.id === ME.id ? 'disabled' : ''}><span class="slider"></span></label> <span class="small ${u.active ? '' : 'muted'}">${u.active ? 'Active' : 'Deactivated'}</span></td></tr>`;
       }).join('')}</tbody></table></div>
       <p class="muted small">Only the system administrator can create profiles and decide what each profile can see. Every role starts from sensible defaults; open a profile to switch individual permissions on or off.
       How long a sign-in stays valid is set per role under <a href="#/settings">Settings</a> (mechanics: ${esc(SETTINGS.session_days_mechanic)} days) and can be overridden per profile.</p>`;
-    $$('tr[data-id]', el).forEach((tr) => (tr.onclick = () => editUser(users.find((u) => u.id == tr.dataset.id), catalog, load)));
+    $$('tr[data-id]', el).forEach((tr) => (tr.onclick = (e) => { if (e.target.closest('[data-nosel]')) return; editUser(users.find((u) => u.id == tr.dataset.id), catalog, load); }));
+    // status switch: deactivate without opening the profile (with a yes/no question)
+    $$('[data-active]', el).forEach((cb) => (cb.onchange = async () => {
+      const u = users.find((x) => x.id == cb.dataset.active);
+      if (!cb.checked) {
+        const yes = await yesNo('Are you sure you want to deactivate this user?', `${u.name} (${u.username}): can no longer sign in and is signed out on all devices. You can activate the account again at any time.`);
+        if (!yes) { cb.checked = true; return; }
+      }
+      try { await api.put('/api/users/' + u.id, { active: cb.checked ? 1 : 0 }); toast(cb.checked ? `${u.name} is active again` : `${u.name} is deactivated`, 'ok'); } catch (e) { cb.checked = !cb.checked; fail(e); }
+      load();
+    }));
   };
   $('#newU').onclick = () => editUser({ role: 'mechanic', active: 1, color: '#2f6fb3', hourly_rate: Number(SETTINGS.default_hourly_rate), permissions: '{}' }, catalog, load);
   load();

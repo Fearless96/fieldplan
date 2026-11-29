@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.0
+- Email: every user can link their own mailbox under "My account" (presets for Microsoft 365/Outlook, Gmail, iCloud, KPN, Ziggo, TransIP, Strato and more; password stored encrypted), and the administrator can add a company account as fallback. Send invoices, quotations, payment reminders, appointment confirmations, completed work orders and letters, or forward a record with its attachments. On the main computer documents are attached as real PDF files
+- Automatic emails (optional, Settings → Email): an appointment confirmation when a work order is planned (one per visit, listing all mechanics) and the signed work order as PDF when the customer signs. All email texts can be changed, in the company language
+- Replies are recognised: every email carries a key in its metadata; replies in a linked mailbox (IMAP) — or dropped in as .eml — are stored with the customer, work order or invoice they are about. New "Email" page with everything sent and received
+- Overdue payments: when an invoice is overdue longer than the set number of days, Payment holds opens a popup "This payment is overdue — how do you want to continue?": send a reminder, draft a letter, put the customer on hold, payment arrangement, handed over for collection, or remind me later
+- Payment letters: reminder, second reminder and final notice (with optional collection costs) are drafted automatically for customers who don't pay on time. Nothing is sent by itself — check the draft, then print (post) or email it
+- New customer forms: design your own form (which questions, required or not, where each answer goes) and send it by email with a unique key. The customer fills it in online (with remote access) or simply replies to the email; the answer is recognised and a customer with work location is created or updated automatically. Incomplete answers wait for a check
+- Archive (Data → Archive): archive work orders, quotations, invoices, customers and locations to clean up the lists; restore with one click. Optionally archive finished records automatically after X days
+- Password vault per work order: tick on the work order which passwords of that work address the mechanic may see. Mechanics only see passwords of the address of their own job (customer-wide entries are no longer shown to mechanics)
+- Users: the Status column is now a switch — deactivate an account without opening the profile, after "Are you sure you want to deactivate this user?" (Yes / No)
+- Sign out button in the sidebar below Settings, plus "My account" (language, theme, password, email account) for every office user
+- Information button (i) on every page, dialog and in the mechanic app: what the page is for, what each field is used for, and what is required or can be left empty
+- The Windows app always opens full screen (F11 leaves full screen)
+
 ## 1.4.0
 - First-time setup: on the main computer you choose once what kind of company you have — Landscaping, Installer, IT, Sunblind control (relay boxes and motor controllers) or Other. FieldPlan then fills in suitable work order types, object types, item categories, a starter item list and data sheets; everything stays editable
 - Sunblind control: starter list with the most common components of Somfy, WAREMA (incl. Optisol / WMS), Tedsen, Vestamatic, Halenco, Zisco and Defa Controls, plus a "Motor controller / relay box installation" data sheet. Prices start at 0 — fill in your own purchase and sales prices

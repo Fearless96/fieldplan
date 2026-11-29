@@ -23,6 +23,7 @@ app.use(express.json({ limit: '15mb' }));
 if (runtime.isPackaged) app.use(runtime.embeddedStatic); else app.use(express.static(path.join(__dirname, 'public')));
 
 const OFFICE = ['admin', 'planner', 'administration'];
+const hooks = {}; // filled by modules (automatic emails etc.)
 
 // ---------- helpers ----------
 const all = (sql, ...p) => db.prepare(sql).all(...p);
@@ -89,7 +90,11 @@ function parseCookies(req) {
   return out;
 }
 
+const pdfBridge = require('./lib/pdf');
+const SYSTEM_USER = () => ({ id: 0, username: 'system', name: 'FieldPlan', role: 'admin', perms: effectivePermissions('admin', '{}'), expires_at: '2999-01-01 00:00:00', prefs_json: '{}' });
 function auth(req, res, next) {
+  const ptk = parseCookies(req).fp_ptk;
+  if (ptk && pdfBridge.tokenValid(ptk) && (req.path.startsWith('/print') || req.baseUrl === '/print' || req.baseUrl === '/files')) { req.user = SYSTEM_USER(); return next(); }
   const token = parseCookies(req).fp_token || (req.headers.authorization || '').replace('Bearer ', '');
   const s = token && get(`SELECT u.id,u.username,u.name,u.role,u.color,u.email,u.permissions,u.must_change_password,u.prefs_json,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id
     WHERE s.token=? AND u.active=1 AND s.expires_at > ?`, token, nowStr());
@@ -227,7 +232,7 @@ const CUST_COLS = ['external_ref', 'number', 'name', 'contact', 'email', 'phone'
 app.get('/api/customers', need('customers.view', 'quotes.view', 'invoices.view', 'workorders.edit'), (req, res) => {
   const q = `%${req.query.q || ''}%`;
   res.json(all(`SELECT c.*, (SELECT COUNT(*) FROM objects o WHERE o.customer_id=c.id) object_count FROM customers c
-    WHERE c.name LIKE ? OR c.number LIKE ? OR c.city LIKE ? OR c.email LIKE ? ORDER BY c.name LIMIT 500`, q, q, q, q));
+    WHERE ${req.query.include_archived === '1' ? '' : 'c.archived_at IS NULL AND'} (c.name LIKE ? OR c.number LIKE ? OR c.city LIKE ? OR c.email LIKE ?) ORDER BY c.name LIMIT 500`, q, q, q, q));
 });
 app.get('/api/customers/:id', need('customers.view'), (req, res) => {
   const c = get('SELECT * FROM customers WHERE id=?', req.params.id);
@@ -254,7 +259,7 @@ app.get('/api/objects', need('objects.view', 'workorders.edit', 'quotes.edit'), 
   const q = `%${req.query.q || ''}%`;
   const cust = req.query.customer_id;
   res.json(all(`SELECT o.*, c.name customer_name, (SELECT COUNT(*) FROM workorders w WHERE w.object_id=o.id) wo_count FROM objects o LEFT JOIN customers c ON c.id=o.customer_id
-    WHERE (o.name LIKE ? OR o.code LIKE ? OR o.address LIKE ? OR o.city LIKE ? OR c.name LIKE ? OR o.serial_number LIKE ?) ${cust ? 'AND o.customer_id=' + Number(cust) : ''} ORDER BY o.name LIMIT 500`, q, q, q, q, q, q));
+    WHERE ${req.query.include_archived === '1' ? '' : 'o.archived_at IS NULL AND'} (o.name LIKE ? OR o.code LIKE ? OR o.address LIKE ? OR o.city LIKE ? OR c.name LIKE ? OR o.serial_number LIKE ?) ${cust ? 'AND o.customer_id=' + Number(cust) : ''} ORDER BY o.name LIMIT 500`, q, q, q, q, q, q));
 });
 app.get('/api/objects/:id', (req, res) => {
   if (!mechanicCanSeeObject(req.user, req.params.id)) return res.status(403).json({ error: 'No permission' });
@@ -323,6 +328,7 @@ app.get('/api/workorders', (req, res) => {
   const where = []; const p = [];
   if (isOffice(req.user) && !can(req.user, 'workorders.view')) return res.status(403).json({ error: 'No permission' });
   if (!isOffice(req.user)) { where.push('(EXISTS (SELECT 1 FROM workorder_mechanics m WHERE m.workorder_id=w.id AND m.user_id=?) OR EXISTS (SELECT 1 FROM appointments a WHERE a.workorder_id=w.id AND a.user_id=?))'); p.push(req.user.id, req.user.id); }
+  if (req.query.include_archived !== '1') where.push('w.archived_at IS NULL');
   if (req.query.status) { where.push(`w.status IN (${req.query.status.split(',').map(() => '?').join(',')})`); p.push(...req.query.status.split(',')); }
   if (req.query.q) { where.push('(w.number LIKE ? OR w.title LIKE ? OR c.name LIKE ? OR o.name LIKE ? OR o.address LIKE ?)'); const q = `%${req.query.q}%`; p.push(q, q, q, q, q); }
   if (req.query.unplanned === '1') where.push("NOT EXISTS (SELECT 1 FROM appointments a WHERE a.workorder_id=w.id AND a.end >= datetime('now','localtime')) AND w.status IN ('new','planned','in_progress')");
@@ -476,6 +482,8 @@ app.post('/api/workorders/:id/sign', wrap((req, res) => {
   run("UPDATE workorders SET signed_name=?, signature_data=?, signed_remarks=?, signed_at=?, status=CASE WHEN status IN ('invoiced') THEN status ELSE 'completed' END, completed_at=COALESCE(completed_at, ?) WHERE id=?",
     name, signature, remarks || null, localNow(), localNow(), req.params.id);
   log('workorder', req.params.id, req.user.id, 'signed by customer', name);
+  const woId = Number(req.params.id);
+  setImmediate(() => { try { hooks.workorderSigned?.(woId, req.user); } catch (e) { console.error('hook', e); } });
   res.json({ ok: true });
 }));
 function localNow() { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
@@ -541,6 +549,7 @@ app.post('/api/appointments', need('planning.edit'), wrap((req, res) => {
   if (d.workorder_id) { const hold = holdBlock(req.user, get('SELECT customer_id FROM workorders WHERE id=?', d.workorder_id)?.customer_id, 'planning'); if (hold) return res.status(423).json({ error: hold, code: 'CUSTOMER_ON_HOLD' }); }
   d.created_by = req.user.id;
   const id = insert('appointments', d);
+  setImmediate(() => { try { hooks.appointmentCreated?.(id, req.user); } catch (e) { console.error('hook', e); } });
   if (d.workorder_id) {
     run('INSERT OR IGNORE INTO workorder_mechanics VALUES (?,?)', d.workorder_id, d.user_id);
     run("UPDATE workorders SET status='planned' WHERE id=? AND status='new'", d.workorder_id);
@@ -689,7 +698,7 @@ for (const type of ['quote', 'invoice']) {
     const q = `%${req.query.q || ''}%`;
     const st = req.query.status ? ` AND d.status IN (${req.query.status.split(',').map((s) => `'${s.replace(/'/g, '')}'`).join(',')})` : '';
     res.json(all(`SELECT d.*, c.name customer_name, ${TOTAL_SQL(type, 'd')} total FROM ${table} d LEFT JOIN customers c ON c.id=d.customer_id
-      WHERE (d.number LIKE ? OR d.subject LIKE ? OR c.name LIKE ? OR d.title LIKE ?) ${st} ORDER BY d.id DESC LIMIT 500`, q, q, q, q));
+      WHERE ${req.query.include_archived === '1' ? '' : 'd.archived_at IS NULL AND'} (d.number LIKE ? OR d.subject LIKE ? OR c.name LIKE ? OR d.title LIKE ?) ${st} ORDER BY d.id DESC LIMIT 500`, q, q, q, q));
   });
   app.get(`/api/${table}/:id`, need(viewP), (req, res) => { const d = loadDoc(type, req.params.id); d ? res.json(d) : res.status(404).json({ error: 'Not found' }); });
   app.post(`/api/${table}`, need(editP), wrap((req, res) => {
@@ -923,13 +932,18 @@ app.get('/api/search', role(OFFICE), (req, res) => {
 
 // ---------- extra modules: measurements, payment hold, import, backups, remote access, admin tools ----------
 const ctx = { db, all, get, run, insert, update, pick, wrap, need, can, role, isOffice, getSettings, nextNumber, tx, log, nowStr, today, num, bcrypt, crypto,
-  mechanicCanSeeWO, mechanicCanSeeObject, openInvoices: () => openInvoices(), recalcInvoice: (id) => recalcInvoice(id), DATA_DIR, UPLOAD_DIR, runtime, PORT: () => PORT };
+  mechanicCanSeeWO, mechanicCanSeeObject, openInvoices: () => openInvoices(), recalcInvoice: (id) => recalcInvoice(id), DATA_DIR, UPLOAD_DIR, runtime, PORT: () => PORT,
+  hooks, FieldError, render, emailMeta, auth, pdfBridge, loadWorkorder: (id, user) => loadWorkorder(id, user), loadDoc: (t, id) => loadDoc(t, id), TOTAL_SQL };
 require('./lib/routes-extra')(app, ctx);
 require('./lib/routes-v12')(app, ctx);
 require('./lib/chat')(app, ctx);
 require('./lib/setup').register(app, ctx);
 require('./lib/backup').register(app, ctx);
 require('./lib/remote').register(app, ctx);
+require('./lib/mailer').register(app, ctx);
+require('./lib/dunning').register(app, ctx);
+require('./lib/custforms').register(app, ctx);
+require('./lib/archive').register(app, ctx);
 
 // SPA fallback
 app.get(/^\/(?!api|files|print).*/, (req, res) => (runtime.isPackaged ? res.type('html').send(runtime.getAsset('index.html')) : res.sendFile(path.join(__dirname, 'public', 'index.html'))));

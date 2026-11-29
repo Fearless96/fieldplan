@@ -53,6 +53,7 @@ function modal({ title, body, wide, buttons = [], onOpen }) {
   buttons.forEach((b, i) => { $(`[data-b="${i}"]`, bg).onclick = async (ev) => { ev.target.disabled = true; try { await b.onClick?.(close, bg); } catch (e) { fail(e); } finally { ev.target.disabled = false; } if (!b.onClick) close(); }; });
   $('#modal-root').appendChild(bg);
   onOpen?.(bg);
+  if (typeof showHelp === 'function' && $('.mb input:not([type=hidden]), .mb select, .mb textarea', bg)) { const ib = document.createElement('button'); ib.type = 'button'; ib.className = 'info-btn'; ib.title = 'What do these fields mean?'; ib.textContent = 'i'; ib.onclick = () => showHelp(bg, title); $('.mh h2', bg).appendChild(ib); }
   setTimeout(() => $('input:not([type=hidden]), textarea, select', $('.mb', bg))?.focus(), 30);
   return { el: bg, close };
 }
@@ -60,6 +61,17 @@ function confirmBox(msg, okLabel = 'OK', cls = 'primary') {
   return new Promise((resolve) => {
     let done = false;
     const m = modal({ title: 'Confirm', body: `<p>${esc(msg)}</p>`, buttons: [{ label: 'Cancel', onClick: (c) => { done = true; c(); resolve(false); } }, { label: okLabel, cls, onClick: (c) => { done = true; c(); resolve(true); } }] });
+    const obs = new MutationObserver(() => { if (!document.body.contains(m.el)) { obs.disconnect(); if (!done) resolve(false); } });
+    obs.observe($('#modal-root'), { childList: true });
+  });
+}
+
+// A question with the buttons Yes and No (resolves true only for Yes)
+function yesNo(question, detail = '') {
+  return new Promise((resolve) => {
+    let done = false;
+    const m = modal({ title: 'Confirm', body: `<p><b>${esc(question)}</b></p>${detail ? `<p class="small muted">${esc(detail)}</p>` : ''}`,
+      buttons: [{ label: 'No', onClick: (c) => { done = true; c(); resolve(false); } }, { label: 'Yes', cls: 'danger', onClick: (c) => { done = true; c(); resolve(true); } }] });
     const obs = new MutationObserver(() => { if (!document.body.contains(m.el)) { obs.disconnect(); if (!done) resolve(false); } });
     obs.observe($('#modal-root'), { childList: true });
   });
@@ -197,16 +209,16 @@ async function logout() { await api.post('/api/logout').catch(() => {}); ME = nu
 
 // ---------- office shell ----------
 const NAV = [
-  { sec: 'Overview' }, { href: '#/dashboard', ico: '▦', label: 'Dashboard', perm: ['dashboard'] }, { href: '#/messages', ico: '💬', label: 'Messages', perm: ['chat'] },
+  { sec: 'Overview' }, { href: '#/dashboard', ico: '▦', label: 'Dashboard', perm: ['dashboard'] }, { href: '#/messages', ico: '💬', label: 'Messages', perm: ['chat'] }, { href: '#/mail', ico: '✉', label: 'Email', perm: ['email.send'] },
   { sec: 'Work' }, { href: '#/workorders', ico: '🛠', label: 'Work orders', perm: ['workorders.view'] },
   { href: '#/planning', ico: '📅', label: 'Planning board', perm: ['planning.edit'] }, { href: '#/agenda-preview', ico: '👁', label: 'Mechanic agendas', perm: ['agendas.view', 'planning.edit'] },
-  { sec: 'Relations' }, { href: '#/customers', ico: '👥', label: 'Customers', perm: ['customers.view'] }, { href: '#/objects', ico: '📍', label: 'Objects / locations', perm: ['objects.view'] },
+  { sec: 'Relations' }, { href: '#/customers', ico: '👥', label: 'Customers', perm: ['customers.view'] }, { href: '#/objects', ico: '📍', label: 'Objects / locations', perm: ['objects.view'] }, { href: '#/customer-forms', ico: '📨', label: 'Customer forms', perm: ['customer_forms'] },
   { sec: 'Sales & finance' }, { href: '#/quotes', ico: '📝', label: 'Quotations', perm: ['quotes.view'] }, { href: '#/invoices', ico: '💶', label: 'Invoices', perm: ['invoices.view'] },
   { href: '#/bank', ico: '🏦', label: 'Bank', perm: ['bank'] },
-  { href: '#/holds', ico: '⛔', label: 'Payment holds', perm: ['customers.hold'] },
+  { href: '#/holds', ico: '⛔', label: 'Payment holds', perm: ['customers.hold'] }, { href: '#/letters', ico: '📄', label: 'Payment letters', perm: ['letters'] },
   { sec: 'Knowledge' }, { href: '#/manuals', ico: '📖', label: 'Manuals' }, { href: '#/vault', ico: '🔐', label: 'Password vault', perm: ['vault.view'] },
   { sec: 'Data' }, { href: '#/items', ico: '📦', label: 'Item database' }, { href: '#/templates', ico: '🎨', label: 'Layouts & templates', perm: ['templates.edit'] },
-  { href: '#/datasheets', ico: '📋', label: 'Data sheets & forms', perm: ['measurements.edit'] }, { href: '#/import', ico: '📥', label: 'Import data', perm: ['import'] },
+  { href: '#/datasheets', ico: '📋', label: 'Data sheets & forms', perm: ['measurements.edit'] }, { href: '#/import', ico: '📥', label: 'Import data', perm: ['import'] }, { href: '#/archive', ico: '🗄', label: 'Archive', perm: ['archive'] },
   { sec: 'System', roles: ['admin'] }, { href: '#/users', ico: '🔑', label: 'Users & permissions', roles: ['admin'] }, { href: '#/backups', ico: '💾', label: 'Backups', roles: ['admin'] }, { href: '#/remote', ico: '🌍', label: 'Remote access', roles: ['admin'] }, { href: '#/updates', ico: '🔄', label: 'Updates', roles: ['admin'] }, { href: '#/settings', ico: '⚙', label: 'Settings', roles: ['admin'] }
 ];
 function renderShell() {
@@ -215,9 +227,11 @@ function renderShell() {
     <header class="topbar"><button class="menu-btn" id="menuBtn">☰</button><div class="brand"><img src="/icon.svg" alt="">FieldPlan</div>
       <div class="search"><input id="gsearch" placeholder="Search customers, objects, work orders, quotations, invoices…" autocomplete="off"><div class="results hidden" id="gresults"></div></div>
       <div class="user">${langSelect('topbar-theme')}${themeSelect('topbar-theme')}<span>${esc(ME.name)} <span class="muted" style="color:#9fb3c8">(${esc(ME.role)})</span></span>${avatar(ME.name, ME.color)}<button class="btn sm" id="logoutBtn">Log out</button></div></header>
-    <nav class="sidebar" id="sidebar">${NAV.filter((n) => (!n.roles || n.roles.includes(ME.role)) && (!n.perm || can(...n.perm))).filter((n, i, arr) => !n.sec || (arr[i + 1] && !arr[i + 1].sec)).map((n) => (n.sec ? `<div class="sec">${esc(n.sec)}</div>` : `<a href="${n.href}"><span class="ico">${n.ico}</span>${esc(n.label)}</a>`)).join('')}</nav>
+    <nav class="sidebar" id="sidebar">${NAV.filter((n) => (!n.roles || n.roles.includes(ME.role)) && (!n.perm || can(...n.perm))).filter((n, i, arr) => !n.sec || (arr[i + 1] && !arr[i + 1].sec)).map((n) => (n.sec ? `<div class="sec">${esc(n.sec)}</div>` : `<a href="${n.href}"><span class="ico">${n.ico}</span>${esc(n.label)}</a>`)).join('')}
+      <div class="side-bottom"><a href="#/account"><span class="ico">👤</span>My account</a><a id="sideLogout" class="side-logout" role="button" style="cursor:pointer"><span class="ico">⏻</span>Sign out</a></div></nav>
     <main class="main" id="main"></main></div>`;
   $('#logoutBtn').onclick = logout;
+  $('#sideLogout').onclick = (e) => { e.preventDefault(); logout(); };
   $('#menuBtn').onclick = () => $('#sidebar').classList.toggle('open');
   const gs = $('#gsearch'), gr = $('#gresults');
   gs.oninput = debounce(async () => {
@@ -241,7 +255,7 @@ function highlightNav() {
   $('#sidebar')?.classList.remove('open');
 }
 function page(title, actions = '', crumb = '') {
-  $('#main').innerHTML = `${crumb ? `<div class="crumb">${crumb}</div>` : ''}<div class="page-head"><h1>${title}</h1><div class="actions">${actions}</div></div><div id="pc"></div>`;
+  $('#main').innerHTML = `${crumb ? `<div class="crumb">${crumb}</div>` : ''}<div class="page-head"><h1>${title}<button type="button" class="info-btn" title="Information about this page" onclick="showHelp()">i</button></h1><div class="actions">${actions}</div></div><div id="pc"></div>`;
   $('#main').scrollTop = 0;
   return $('#pc');
 }

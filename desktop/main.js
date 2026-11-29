@@ -3,7 +3,7 @@
 //                   and is reachable for workstations and mechanics' phones.
 //  - "workstation": other office computers. Connect to the main computer on the network.
 // Any number of windows can be open, each optionally signed in as a different user (separate sessions).
-const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, utilityProcess, shell, nativeImage, Notification } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, utilityProcess, shell, nativeImage, Notification, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -67,7 +67,10 @@ function startServer() {
     fs.mkdirSync(LOG_DIR, { recursive: true });
     const out = fs.createWriteStream(path.join(LOG_DIR, 'server.log'), { flags: 'a' });
     serverProc.stdout?.pipe(out); serverProc.stderr?.pipe(out);
-    serverProc.on('message', (m) => { if (m && m.type === 'ready') { serverReady = true; if (!settled) { settled = true; resolve(); } } });
+    serverProc.on('message', (m) => {
+      if (m && m.type === 'ready') { serverReady = true; if (!settled) { settled = true; resolve(); } }
+      if (m && m.type === 'pdf') makePdf(m);
+    });
     serverProc.on('exit', (code) => {
       log('server exited with code', code);
       serverReady = false; serverProc = null;
@@ -79,19 +82,34 @@ function startServer() {
     setTimeout(() => { if (!settled) { settled = true; reject(new Error('The FieldPlan server did not start in time. See the log in ' + LOG_DIR)); } }, 45000);
   });
 }
+// Email attachments as real PDF: render the print view in a hidden window and hand the PDF back to the server
+async function makePdf(m) {
+  let w = null;
+  const reply = (x) => { try { serverProc && serverProc.postMessage({ type: 'pdf-result', id: m.id, ...x }); } catch (e) { log('pdf reply', e.message); } };
+  try {
+    const part = 'fieldplan-pdf';
+    await session.fromPartition(part).cookies.set({ url: serverUrl(), name: 'fp_ptk', value: m.token, httpOnly: true });
+    w = new BrowserWindow({ show: false, width: 1000, height: 1400, webPreferences: { partition: part, sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: true } });
+    await w.loadURL(serverUrl() + m.path);
+    await new Promise((r) => setTimeout(r, 500)); // let images (logo, photos) finish
+    const pdf = await w.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true });
+    reply({ data: Buffer.from(pdf).toString('base64') });
+  } catch (e) { reply({ error: String(e && e.message || e) }); }
+  finally { if (w && !w.isDestroyed()) w.destroy(); }
+}
 function stopServer() { return new Promise((resolve) => { if (!serverProc) return resolve(); serverProc.once('exit', () => resolve()); serverProc.kill(); setTimeout(resolve, 5000); }); }
 
 // ---------------- windows ----------------
 function openWindow({ newUser = false } = {}) {
   const partition = newUser ? `persist:user-${partitionCounter++}` : 'persist:main';
   const w = new BrowserWindow({
-    width: 1400, height: 900, minWidth: 900, minHeight: 600, show: false, icon: ICON, title: 'FieldPlan', backgroundColor: '#eef2f6',
+    width: 1400, height: 900, minWidth: 900, minHeight: 600, show: false, icon: ICON, title: 'FieldPlan', backgroundColor: '#eef2f6', fullscreen: true,
     autoHideMenuBar: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), partition, contextIsolation: true, sandbox: true, nodeIntegration: false }
   });
   windows.add(w);
   w.on('closed', () => windows.delete(w));
-  w.once('ready-to-show', () => { w.show(); if (updateState.status === 'available' || updateState.status === 'downloaded') w.webContents.send('update-state', updateState); });
+  w.once('ready-to-show', () => { w.show(); w.setFullScreen(true); if (updateState.status === 'available' || updateState.status === 'downloaded') w.webContents.send('update-state', updateState); });
   w.on('close', (e) => {
     // On the main computer the server keeps running in the tray when the last window closes
     if (!quitting && config.mode === 'server' && windows.size === 1) {

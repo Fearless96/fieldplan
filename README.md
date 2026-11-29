@@ -58,6 +58,11 @@ Publishing an update is one command (see **RELEASING.md**). Every FieldPlan app 
 | Light / dark | Light, Dark or Automatic (follows Windows or the phone), remembered per user. |
 | Company type | Chosen once at the first setup: Landscaping, Installer, IT, Sunblind control (starter items from Somfy, WAREMA/Optisol, Tedsen, Vestamatic, Halenco, Zisco and Defa Controls, relay box / motor controller data sheet) or Other. |
 | Languages | Dutch, English, Spanish, German, Polish and French. Company language for printed documents and as default; every user can pick their own. Your own items, forms and texts stay in the language you typed them in. |
+| Email | Each user links an own mailbox (or the company account is used). Invoices, quotations, reminders, appointment confirmations, completed work orders (PDF) and letters; replies are recognised and stored with the record. |
+| Overdue payments | Popup in Payment holds asks how to continue (reminder, letter, hold, arrangement, collection). Reminder letters in three levels are drafted automatically and checked before sending. |
+| Customer forms | Your own new-customer form, sent by email with a key; filled in online or by replying, processed automatically into a customer and location. |
+| Archive | Archive finished records (manually or automatically) and restore them with one click. |
+| Information | The (i) button on every page and form explains what each field is for and what is required. |
 | Clear errors | Problems point at the field that needs attention, never a technical database message. |
 
 ## For developers
