@@ -54,10 +54,10 @@ const CUSTOMER_FIELDS = [
 
 route(/^#\/customers$/, async () => {
   const el = page('Customers', '<button class="btn primary" id="newC" data-perm="customers.edit">+ New customer</button>');
-  el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Search…" style="max-width:320px"></div><div class="panel flush"><table class="list"><thead><tr><th>No.</th><th>Name</th><th>Contact</th><th>City</th><th>Phone</th><th>Email</th><th class="r">Objects</th></tr></thead><tbody id="tb"></tbody></table></div>`;
+  el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Search…" style="max-width:320px"></div><div class="panel flush"><table class="list"><thead><tr><th>No.</th><th>Name</th><th>Contact</th><th>City</th><th>Phone</th><th>Email</th><th class="r">Objects</th><th>Last change</th></tr></thead><tbody id="tb"></tbody></table></div>`;
   const load = async () => {
     const rows = await api.get('/api/customers?q=' + encodeURIComponent($('#q').value));
-    $('#tb').innerHTML = rows.map((c) => `<tr class="click" onclick="go('#/customers/${c.id}')"><td>${esc(c.number)}</td><td><b>${esc(c.name)}</b>${c.on_hold ? ' <span class="badge hold">⛔ on hold</span>' : ''}</td><td>${esc(c.contact)}</td><td>${esc(c.city)}</td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td class="r">${c.object_count}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">No customers</td></tr>';
+    $('#tb').innerHTML = rows.map((c) => `<tr class="click" onclick="go('#/customers/${c.id}')"><td>${esc(c.number)}</td><td><b>${esc(c.name)}</b>${c.on_hold ? ' <span class="badge hold">⛔ on hold</span>' : ''}</td><td>${esc(c.contact)}</td><td>${esc(c.city)}</td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td class="r">${c.object_count}</td>${lastCell(c)}</tr>`).join('') || '<tr><td colspan="8" class="empty">No customers</td></tr>';
   };
   $('#q').oninput = debounce(load); $('#newC').onclick = () => editCustomer(); load();
 });
@@ -124,10 +124,10 @@ async function editObject(o = {}) {
 }
 route(/^#\/objects$/, async () => {
   const el = page('Objects / locations', '<button class="btn primary" id="newO" data-perm="objects.edit">+ New object</button>');
-  el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Search name, address, serial number, customer…" style="max-width:360px"></div><div class="panel flush"><table class="list"><thead><tr><th>Code</th><th>Object</th><th>Type</th><th>Address</th><th>Customer</th><th>Brand / model</th><th>Next maintenance</th><th class="r">Work orders</th></tr></thead><tbody id="tb"></tbody></table></div>`;
+  el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Search name, address, serial number, customer…" style="max-width:360px"></div><div class="panel flush"><table class="list"><thead><tr><th>Code</th><th>Object</th><th>Type</th><th>Address</th><th>Customer</th><th>Brand / model</th><th>Next maintenance</th><th class="r">Work orders</th><th>Last change</th></tr></thead><tbody id="tb"></tbody></table></div>`;
   const load = async () => {
     const rows = await api.get('/api/objects?q=' + encodeURIComponent($('#q').value));
-    $('#tb').innerHTML = rows.map((o) => `<tr class="click" onclick="go('#/objects/${o.id}')"><td>${esc(o.code)}</td><td><b>${esc(o.name)}</b></td><td>${esc(o.object_type)}</td><td>${esc(o.address)}<div class="small muted">${esc(o.zip)} ${esc(o.city)}</div></td><td>${esc(o.customer_name)}</td><td>${esc(o.brand)} ${esc(o.model)}</td><td>${fmt.date(o.next_maintenance)}</td><td class="r">${o.wo_count}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">No objects</td></tr>';
+    $('#tb').innerHTML = rows.map((o) => `<tr class="click" onclick="go('#/objects/${o.id}')"><td>${esc(o.code)}</td><td><b>${esc(o.name)}</b></td><td>${esc(o.object_type)}</td><td>${esc(o.address)}<div class="small muted">${esc(o.zip)} ${esc(o.city)}</div></td><td>${esc(o.customer_name)}</td><td>${esc(o.brand)} ${esc(o.model)}</td><td>${fmt.date(o.next_maintenance)}</td><td class="r">${o.wo_count}</td>${lastCell(o)}</tr>`).join('') || '<tr><td colspan="9" class="empty">No objects</td></tr>';
   };
   $('#q').oninput = debounce(load); $('#newO').onclick = () => editObject(); load();
 });
@@ -183,11 +183,11 @@ route(/^#\/items$/, async () => {
   const el = page('Item database', `<button class="btn" id="imp" data-perm="items.edit">Import CSV</button><button class="btn" id="exp">Export CSV</button><button class="btn primary" id="newI" data-perm="items.edit">+ New item</button>`);
   el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Search code, name, EAN…" style="max-width:300px"><select id="cat" style="max-width:200px"><option value="">All categories</option>${list(SETTINGS.item_categories).map((c) => `<option>${esc(c)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" id="inact"> show inactive</label><span class="muted small grow r">Categories and extra fields can be customized under Settings.</span></div>
-    <div class="panel flush"><table class="list"><thead><tr><th>★</th><th>Code</th><th>Name</th><th>Category</th><th>Unit</th><th class="r">Cost</th><th class="r">Sales price</th><th class="r">VAT</th><th class="r">Stock</th><th>Supplier</th></tr></thead><tbody id="tb"></tbody></table></div>`;
+    <div class="panel flush"><table class="list"><thead><tr><th>★</th><th>Code</th><th>Name</th><th>Category</th><th>Unit</th><th class="r">Cost</th><th class="r">Sales price</th><th class="r">VAT</th><th class="r">Stock</th><th>Supplier</th><th>Last change</th></tr></thead><tbody id="tb"></tbody></table></div>`;
   let rows = [];
   const draw = () => {
     const cat = $('#cat').value;
-    $('#tb').innerHTML = rows.filter((i) => !cat || i.category === cat).map((i) => `<tr class="click" data-id="${i.id}" style="${i.active ? '' : 'opacity:.5'}"><td>${i.favorite ? '★' : ''}</td><td>${esc(i.code)}</td><td><b>${esc(i.name)}</b>${i.is_labour ? ' <span class="badge">labour</span>' : ''}</td><td>${esc(i.category)}</td><td>${esc(i.unit)}</td><td class="r">${i.cost !== undefined ? fmt.money(i.cost) : '—'}</td><td class="r">${i.price !== undefined ? fmt.money(i.price) : '—'}</td><td class="r">${fmt.num(i.vat_rate)}%</td><td class="r">${i.stock ?? ''}</td><td>${esc(i.supplier)}</td></tr>`).join('') || '<tr><td colspan="10" class="empty">No items</td></tr>';
+    $('#tb').innerHTML = rows.filter((i) => !cat || i.category === cat).map((i) => `<tr class="click" data-id="${i.id}" style="${i.active ? '' : 'opacity:.5'}"><td>${i.favorite ? '★' : ''}</td><td>${esc(i.code)}</td><td><b>${esc(i.name)}</b>${i.is_labour ? ' <span class="badge">labour</span>' : ''}</td><td>${esc(i.category)}</td><td>${esc(i.unit)}</td><td class="r">${i.cost !== undefined ? fmt.money(i.cost) : '—'}</td><td class="r">${i.price !== undefined ? fmt.money(i.price) : '—'}</td><td class="r">${fmt.num(i.vat_rate)}%</td><td class="r">${i.stock ?? ''}</td><td>${esc(i.supplier)}</td>${lastCell(i)}</tr>`).join('') || '<tr><td colspan="11" class="empty">No items</td></tr>';
     if (can('items.edit')) $$('#tb tr[data-id]').forEach((tr) => (tr.onclick = () => editItem(rows.find((i) => i.id == tr.dataset.id), load)));
   };
   const load = async () => { rows = await api.get(`/api/items?all=${$('#inact').checked ? 1 : 0}&q=` + encodeURIComponent($('#q').value)); draw(); };

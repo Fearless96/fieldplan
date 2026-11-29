@@ -67,6 +67,10 @@ FieldPlan restarts in a moment…|FieldPlan start zo opnieuw op…|FieldPlan se 
 The main computer runs FieldPlan|De hoofdcomputer draait FieldPlan|El ordenador principal usa FieldPlan|Der Hauptcomputer läuft mit FieldPlan|Komputer główny ma FieldPlan|L'ordinateur principal utilise FieldPlan
 this computer|deze computer|este ordenador|dieser Computer|ten komputer|cet ordinateur
 The downloaded installer is damaged or not the official file (checksum mismatch) — nothing was changed|Het gedownloade installatiebestand is beschadigd of niet het officiële bestand (controlesom klopt niet) — er is niets veranderd|El instalador descargado está dañado o no es el oficial (la suma de control no coincide) — no se cambió nada|Die heruntergeladene Installationsdatei ist beschädigt oder nicht die offizielle (Prüfsumme falsch) — es wurde nichts geändert|Pobrany instalator jest uszkodzony lub nieoficjalny (suma kontrolna się nie zgadza) — nic nie zmieniono|L'installateur téléchargé est endommagé ou non officiel (somme de contrôle incorrecte) — rien n'a été modifié
+Last change|Laatste wijziging|Último cambio|Letzte Änderung|Ostatnia zmiana|Dernière modification
+Last worked on by|Laatst bewerkt door|Último trabajo de|Zuletzt bearbeitet von|Ostatnio edytował(a)|Dernière modification par
+No changes recorded yet|Nog geen wijzigingen vastgelegd|Aún no hay cambios registrados|Noch keine Änderungen erfasst|Brak zapisanych zmian|Aucune modification enregistrée
+today|vandaag|hoy|heute|dziś|aujourd'hui
 Sign in|Inloggen|Iniciar sesión|Anmelden|Zaloguj|Se connecter
 Signed in|Ingelogd|Sesión iniciada|Angemeldet|Zalogowano|Connecté
 Signed out|Afgemeld|Sesión cerrada|Abgemeldet|Wylogowano|Déconnecté

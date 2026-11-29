@@ -107,6 +107,17 @@ const fmt = {
   dayName: (d) => d.toLocaleDateString(typeof uiLocale === 'function' ? uiLocale() : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
   size: (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB')
 };
+// "who last worked on it": time in the server's UTC notation → "today 14:05", "yesterday 09:12" or a date
+function agoText(s) {
+  if (!s) return '';
+  const d = new Date(String(s).replace(' ', 'T') + (/[zZ+]/.test(String(s).slice(10)) ? '' : 'Z'));
+  if (isNaN(d)) return s;
+  const t = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(new Date()) - day(d)) / 864e5);
+  return diff === 0 ? `${tr('today')} ${t}` : diff === 1 ? `${tr('yesterday')} ${t}` : `${fmt.date(isoDate(d))} ${t}`;
+}
+const lastCell = (r) => `<td class="small nowrap last-cell">${r.last_by_name ? `<b class="notr">${esc(r.last_by_name)}</b><div class="muted">${esc(agoText(r.last_at))}</div>` : '<span class="muted">—</span>'}</td>`;
 const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const isoLocal = (d) => `${isoDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const todayIso = () => isoDate(new Date());

@@ -8,14 +8,14 @@ route(/^#\/workorders(?:\?(.*))?$/, async (query) => {
   const el = page('Work orders', '<a class="btn primary" data-perm="workorders.edit" href="#/workorders/new">+ New work order</a>');
   el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Search number, title, customer, address…" style="max-width:320px" value="${esc(p.q || '')}">
     <div class="flex wrap" id="st">${[['', 'All open'], ...WO_STATUSES.map((s) => [s, STATUS_LABEL[s]])].map(([v, l]) => `<button class="btn sm ${(p.status || '') === v ? 'primary' : ''}" data-s="${v}">${l}</button>`).join('')}</div></div>
-    <div class="panel flush"><table class="list"><thead><tr><th>Number</th><th>Title</th><th>Customer / location</th><th>Type</th><th>Mechanics</th><th>Next appointment</th><th class="r">Hours</th><th>Status</th></tr></thead><tbody id="tb"></tbody></table></div>`;
+    <div class="panel flush"><table class="list"><thead><tr><th>Number</th><th>Title</th><th>Customer / location</th><th>Type</th><th>Mechanics</th><th>Next appointment</th><th class="r">Hours</th><th>Status</th><th>Last change</th></tr></thead><tbody id="tb"></tbody></table></div>`;
   let status = p.status || '';
   const load = async () => {
     const st = status || 'new,planned,in_progress,completed';
     const rows = await api.get(`/api/workorders?status=${st}&q=${encodeURIComponent($('#q').value)}`);
     $('#tb').innerHTML = rows.map((w) => `<tr class="click" onclick="go('#/workorders/${w.id}')"><td class="nowrap"><b>${esc(w.number)}</b></td><td>${esc(w.title)} ${w.priority === 'high' || w.priority === 'urgent' ? badge(w.priority) : ''}</td>
       <td>${esc(w.customer_name)}<div class="small muted">${esc(w.object_name || '')} ${esc(w.object_city || '')}</div></td><td>${esc(w.order_type)}</td><td>${esc(w.mechanics || '')}</td>
-      <td class="nowrap">${w.next_appointment ? fmt.dt(w.next_appointment) : '<span class="muted">—</span>'}</td><td class="r">${fmt.num(w.hours)}</td><td>${badge(w.status)}${w.signed_at ? ' ✍' : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">No work orders</td></tr>';
+      <td class="nowrap">${w.next_appointment ? fmt.dt(w.next_appointment) : '<span class="muted">—</span>'}</td><td class="r">${fmt.num(w.hours)}</td><td>${badge(w.status)}${w.signed_at ? ' ✍' : ''}</td>${lastCell(w)}</tr>`).join('') || '<tr><td colspan="9" class="empty">No work orders</td></tr>';
   };
   $$('#st button').forEach((b) => (b.onclick = () => { status = b.dataset.s; $$('#st button').forEach((x) => x.classList.toggle('primary', x === b)); load(); }));
   $('#q').oninput = debounce(load);

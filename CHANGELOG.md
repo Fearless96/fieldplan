@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0
+- Who last worked on it: every change made in FieldPlan records the person and the time. Shown as a "Last change" column in the lists of work orders, customers, locations, items, quotations and invoices, as "Last worked on by …" at the top of every work order, customer, location, quotation and invoice, and on the job in the mechanic app
+- Work on a work order counts for that work order: hours, materials, appointments, data sheets, photos and files, status changes and the customer signature. Document lines count for the quotation / invoice, measurements for the location, a registered payment for the invoice
+- Existing records start with the best known value (the mechanic who last registered work, or who created the record)
+
 ## 1.9.0
 - Going back to an earlier version (Updates → Version history & going back, administrator): choose any earlier version and FieldPlan reinstalls it safely:
   - a safety backup of all data is made first;

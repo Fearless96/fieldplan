@@ -35,6 +35,37 @@ const addDays = (date, n) => { const d = new Date(date + 'T12:00'); d.setDate(d.
 const num = (v, d = 0) => (v === '' || v === null || v === undefined || isNaN(Number(v)) ? d : Number(v));
 const log = (type, id, userId, action, details = '') => run('INSERT INTO activity_log (entity_type,entity_id,user_id,action,details) VALUES (?,?,?,?,?)', type, id, userId, action, details);
 
+// ---------- who last worked on what ----------
+// Every change made through the app records the person and the time on the record itself (last_by / last_at).
+// Work on a work order (hours, materials, appointments, data sheets, photos) counts for that work order; files and
+// document lines count for the record they belong to. The person comes from the request (AsyncLocalStorage).
+const { AsyncLocalStorage } = require('async_hooks');
+const reqStore = new AsyncLocalStorage();
+const LAST_TRACKED = new Set(['customers', 'objects', 'workorders', 'quotes', 'invoices', 'items', 'dunning_letters']);
+const ENTITY_TABLE = { workorder: 'workorders', customer: 'customers', object: 'objects', quote: 'quotes', invoice: 'invoices', letter: 'dunning_letters' };
+const lastCols = {};
+const hasLastCols = (t) => (lastCols[t] ??= db.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === 'last_by'));
+function touch(table, id, uid) {
+  uid = uid || reqStore.getStore()?.user?.id;
+  if (!uid || !id || !LAST_TRACKED.has(table) || !hasLastCols(table)) return;
+  db.prepare(`UPDATE ${table} SET last_by=?, last_at=? WHERE id=?`).run(uid, nowStr(), id);
+}
+function trackChange(table, id, data) {
+  try {
+    // the person of this request; where streams lose that (file uploads) the record itself says who did it
+    const uid = reqStore.getStore()?.user?.id || data.uploaded_by || data.updated_by || data.created_by || undefined;
+    const touch2 = (t, i) => touch(t, i, uid);
+    if (LAST_TRACKED.has(table)) return touch2(table, id);
+    const row = () => db.prepare(`SELECT * FROM ${table} WHERE id=?`).get(id) || {};
+    if (['wo_entries', 'wo_materials', 'appointments', 'measurements'].includes(table)) {
+      const r = data.workorder_id !== undefined || data.object_id !== undefined ? data : row();
+      if (r.workorder_id) touch2('workorders', r.workorder_id);
+      if (table === 'measurements' && r.object_id) touch2('objects', r.object_id);
+    } else if (table === 'attachments') { const r = data.entity_type ? data : row(); if (ENTITY_TABLE[r.entity_type]) touch2(ENTITY_TABLE[r.entity_type], r.entity_id); }
+    else if (table === 'doc_lines') { const r = data.doc_type ? data : row(); touch2(r.doc_type === 'quote' ? 'quotes' : 'invoices', r.doc_id); }
+  } catch (e) { console.error('last change', e.message); }
+}
+
 // Pick only allowed columns from body
 function pick(body, cols) {
   const out = {};
@@ -44,12 +75,14 @@ function pick(body, cols) {
 function insert(table, data) {
   const keys = Object.keys(data);
   const r = run(`INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`, ...keys.map((k) => data[k]));
+  trackChange(table, Number(r.lastInsertRowid), data);
   return Number(r.lastInsertRowid);
 }
 function update(table, id, data) {
   const keys = Object.keys(data);
   if (!keys.length) return;
   run(`UPDATE ${table} SET ${keys.map((k) => `${k}=?`).join(',')} WHERE id=?`, ...keys.map((k) => data[k]), id);
+  trackChange(table, Number(id), data);
 }
 
 // Validation error that points at a form field: shown next to that field in the app
@@ -166,6 +199,7 @@ app.post('/api/logout', wrap((req, res) => {
 
 app.get('/api/version', (req, res) => res.json({ name: 'FieldPlan', demo: getSettings().demo_mode === '1', language: getSettings().language || null, version: process.env.FIELDPLAN_VERSION || require('./package.json').version, update_source: getSettings().update_source || (require('./package.json').fieldplan || {}).updateSource || '' }));
 app.use(['/api', '/files', '/print'], auth);
+app.use(['/api', '/print'], (req, res, next) => reqStore.run({ user: req.user }, next));
 app.use('/api', (req, res, next) => {
   if (!req.user.must_change_password || ['/me', '/me/password', '/me/prefs', '/logout', '/settings', '/version'].includes(req.path)) return next();
   res.status(428).json({ error: 'You must choose a new password first', code: 'MUST_CHANGE_PASSWORD' });
@@ -231,7 +265,7 @@ app.put('/api/users/:id', role('admin'), wrap((req, res) => {
 const CUST_COLS = ['external_ref', 'number', 'name', 'contact', 'email', 'phone', 'address', 'zip', 'city', 'country', 'vat_number', 'coc_number', 'iban', 'bic', 'mandate_id', 'mandate_date', 'payment_days', 'notes'];
 app.get('/api/customers', need('customers.view', 'quotes.view', 'invoices.view', 'workorders.edit'), (req, res) => {
   const q = `%${req.query.q || ''}%`;
-  res.json(all(`SELECT c.*, (SELECT COUNT(*) FROM objects o WHERE o.customer_id=c.id) object_count FROM customers c
+  res.json(all(`SELECT c.*, (SELECT COUNT(*) FROM objects o WHERE o.customer_id=c.id) object_count, (SELECT name FROM users WHERE id=c.last_by) last_by_name FROM customers c
     WHERE ${req.query.include_archived === '1' ? '' : 'c.archived_at IS NULL AND'} (c.name LIKE ? OR c.number LIKE ? OR c.city LIKE ? OR c.email LIKE ?) ORDER BY c.name LIMIT 500`, q, q, q, q));
 });
 app.get('/api/customers/:id', need('customers.view'), (req, res) => {
@@ -258,7 +292,7 @@ const OBJ_COLS = ['customer_id', 'code', 'name', 'object_type', 'address', 'zip'
 app.get('/api/objects', need('objects.view', 'workorders.edit', 'quotes.edit'), (req, res) => {
   const q = `%${req.query.q || ''}%`;
   const cust = req.query.customer_id;
-  res.json(all(`SELECT o.*, c.name customer_name, (SELECT COUNT(*) FROM workorders w WHERE w.object_id=o.id) wo_count FROM objects o LEFT JOIN customers c ON c.id=o.customer_id
+  res.json(all(`SELECT o.*, c.name customer_name, (SELECT COUNT(*) FROM workorders w WHERE w.object_id=o.id) wo_count, (SELECT name FROM users WHERE id=o.last_by) last_by_name FROM objects o LEFT JOIN customers c ON c.id=o.customer_id
     WHERE ${req.query.include_archived === '1' ? '' : 'o.archived_at IS NULL AND'} (o.name LIKE ? OR o.code LIKE ? OR o.address LIKE ? OR o.city LIKE ? OR c.name LIKE ? OR o.serial_number LIKE ?) ${cust ? 'AND o.customer_id=' + Number(cust) : ''} ORDER BY o.name LIMIT 500`, q, q, q, q, q, q));
 });
 app.get('/api/objects/:id', (req, res) => {
@@ -295,7 +329,7 @@ const ITEM_COLS = ['code', 'name', 'description', 'category', 'unit', 'price', '
 app.get('/api/items', (req, res) => {
   const q = `%${req.query.q || ''}%`;
   const showInactive = req.query.all === '1' && isOffice(req.user);
-  const rows = all(`SELECT * FROM items WHERE (name LIKE ? OR code LIKE ? OR category LIKE ? OR ean LIKE ?) ${showInactive ? '' : 'AND active=1'} ORDER BY favorite DESC, category, name LIMIT 1000`, q, q, q, q);
+  const rows = all(`SELECT items.*, (SELECT name FROM users WHERE id=items.last_by) last_by_name FROM items WHERE (name LIKE ? OR code LIKE ? OR category LIKE ? OR ean LIKE ?) ${showInactive ? '' : 'AND active=1'} ORDER BY favorite DESC, category, name LIMIT 1000`, q, q, q, q);
   res.json(can(req.user, 'prices.view') ? rows : rows.map(({ price, cost, ...r }) => r));
 });
 app.post('/api/items', need('items.edit'), wrap((req, res) => { const d = pick(req.body, ITEM_COLS); if (!d.name) return res.status(400).json({ error: 'Name is required', field: 'name' }); res.json({ id: insert('items', d) }); }));
@@ -332,7 +366,7 @@ app.get('/api/workorders', (req, res) => {
   if (req.query.status) { where.push(`w.status IN (${req.query.status.split(',').map(() => '?').join(',')})`); p.push(...req.query.status.split(',')); }
   if (req.query.q) { where.push('(w.number LIKE ? OR w.title LIKE ? OR c.name LIKE ? OR o.name LIKE ? OR o.address LIKE ?)'); const q = `%${req.query.q}%`; p.push(q, q, q, q, q); }
   if (req.query.unplanned === '1') where.push("NOT EXISTS (SELECT 1 FROM appointments a WHERE a.workorder_id=w.id AND a.end >= datetime('now','localtime')) AND w.status IN ('new','planned','in_progress')");
-  res.json(all(`SELECT w.id,w.number,w.title,w.status,w.priority,w.order_type,w.created_at,w.signed_at,w.invoice_id,c.name customer_name,o.name object_name,o.address object_address,o.city object_city,
+  res.json(all(`SELECT w.id,w.number,w.title,w.status,w.priority,w.order_type,w.created_at,w.signed_at,w.invoice_id,w.last_at,(SELECT name FROM users WHERE id=w.last_by) last_by_name,c.name customer_name,o.name object_name,o.address object_address,o.city object_city,
     (SELECT GROUP_CONCAT(u.name, ', ') FROM workorder_mechanics m JOIN users u ON u.id=m.user_id WHERE m.workorder_id=w.id) mechanics,
     (SELECT MIN(a.start) FROM appointments a WHERE a.workorder_id=w.id AND a.end >= datetime('now','localtime')) next_appointment,
     (SELECT COALESCE(SUM(e.hours),0) FROM wo_entries e WHERE e.workorder_id=w.id) hours
@@ -408,6 +442,7 @@ app.post('/api/workorders/:id/status', wrap((req, res) => {
   const allowed = isOffice(req.user) ? ['new', 'planned', 'in_progress', 'completed', 'invoiced', 'cancelled'] : ['in_progress', 'completed'];
   if (!allowed.includes(req.body.status)) return res.status(400).json({ error: 'Invalid status' });
   run('UPDATE workorders SET status=?, completed_at=CASE WHEN ?=\'completed\' THEN ? ELSE completed_at END WHERE id=?', req.body.status, req.body.status, nowStr(), req.params.id);
+  touch('workorders', Number(req.params.id));
   log('workorder', req.params.id, req.user.id, 'status', req.body.status);
   res.json({ ok: true });
 }));
@@ -486,6 +521,7 @@ app.post('/api/workorders/:id/sign', wrap((req, res) => {
   run("UPDATE workorders SET signed_name=?, signature_data=?, signed_remarks=?, signed_at=?, status=CASE WHEN status IN ('invoiced') THEN status ELSE 'completed' END, completed_at=COALESCE(completed_at, ?) WHERE id=?",
     name, signature, remarks || null, localNow(), localNow(), req.params.id);
   log('workorder', req.params.id, req.user.id, 'signed by customer', name);
+  touch('workorders', Number(req.params.id));
   const woId = Number(req.params.id);
   setImmediate(() => { try { hooks.workorderSigned?.(woId, req.user); } catch (e) { console.error('hook', e); } });
   res.json({ ok: true });
@@ -701,7 +737,7 @@ for (const type of ['quote', 'invoice']) {
   app.get(`/api/${table}`, need(viewP), (req, res) => {
     const q = `%${req.query.q || ''}%`;
     const st = req.query.status ? ` AND d.status IN (${req.query.status.split(',').map((s) => `'${s.replace(/'/g, '')}'`).join(',')})` : '';
-    res.json(all(`SELECT d.*, c.name customer_name, ${TOTAL_SQL(type, 'd')} total FROM ${table} d LEFT JOIN customers c ON c.id=d.customer_id
+    res.json(all(`SELECT d.*, c.name customer_name, ${TOTAL_SQL(type, 'd')} total, (SELECT name FROM users WHERE id=d.last_by) last_by_name FROM ${table} d LEFT JOIN customers c ON c.id=d.customer_id
       WHERE ${req.query.include_archived === '1' ? '' : 'd.archived_at IS NULL AND'} (d.number LIKE ? OR d.subject LIKE ? OR c.name LIKE ? OR d.title LIKE ?) ${st} ORDER BY d.id DESC LIMIT 500`, q, q, q, q));
   });
   app.get(`/api/${table}/:id`, need(viewP), (req, res) => { const d = loadDoc(type, req.params.id); d ? res.json(d) : res.status(404).json({ error: 'Not found' }); });
@@ -799,9 +835,10 @@ app.post('/api/invoices/:id/payment', need('invoices.edit'), wrap((req, res) => 
   const t = { booking_date: req.body.date || today(), amount, description: req.body.description || 'Manual payment', counterparty_name: '', counterparty_iban: '', end_to_end_id: 'manual-' + Date.now() };
   insert('bank_transactions', { ...t, invoice_id: req.params.id, match_type: 'manual', source: 'manual', fingerprint: bank.fingerprint(t) });
   recalcInvoice(req.params.id);
+  touch('invoices', Number(req.params.id));
   res.json({ ok: true });
 }));
-app.post('/api/invoices/:id/send', need('invoices.edit'), wrap((req, res) => { run("UPDATE invoices SET status='sent' WHERE id=? AND status='draft'", req.params.id); res.json({ ok: true }); }));
+app.post('/api/invoices/:id/send', need('invoices.edit'), wrap((req, res) => { run("UPDATE invoices SET status='sent' WHERE id=? AND status='draft'", req.params.id); touch('invoices', Number(req.params.id)); res.json({ ok: true }); }));
 
 const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 app.post('/api/bank/import', need('bank'), memUpload.single('file'), wrap((req, res) => {
@@ -943,7 +980,7 @@ app.get('/api/search', role(OFFICE), (req, res) => {
 // ---------- extra modules: measurements, payment hold, import, backups, remote access, admin tools ----------
 const ctx = { db, all, get, run, insert, update, pick, wrap, need, can, role, isOffice, getSettings, nextNumber, tx, log, nowStr, today, num, bcrypt, crypto,
   mechanicCanSeeWO, mechanicCanSeeObject, openInvoices: () => openInvoices(), recalcInvoice: (id) => recalcInvoice(id), DATA_DIR, UPLOAD_DIR, runtime, PORT: () => PORT,
-  hooks, FieldError, render, emailMeta, auth, pdfBridge, loadWorkorder: (id, user) => loadWorkorder(id, user), loadDoc: (t, id) => loadDoc(t, id), TOTAL_SQL };
+  hooks, FieldError, render, touch, reqStore, emailMeta, auth, pdfBridge, loadWorkorder: (id, user) => loadWorkorder(id, user), loadDoc: (t, id) => loadDoc(t, id), TOTAL_SQL };
 require('./lib/versioning').register(app, ctx);
 require('./lib/routes-extra')(app, ctx);
 require('./lib/routes-v12')(app, ctx);
@@ -957,6 +994,7 @@ require('./lib/dunning').register(app, ctx);
 require('./lib/custforms').register(app, ctx);
 require('./lib/archive').register(app, ctx);
 require('./lib/inventory').register(app, ctx);
+require('./lib/lastchange').register(app, ctx);
 
 // SPA fallback
 app.get(/^\/(?!api|files|print).*/, (req, res) => (runtime.isPackaged ? res.type('html').send(runtime.getAsset('index.html')) : res.sendFile(path.join(__dirname, 'public', 'index.html'))));

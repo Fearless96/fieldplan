@@ -379,3 +379,9 @@ tr.row-low td { background: rgba(217,138,28,.07); }
 /* ---- v1.9: roll-back dialog ---- */
 label.check input[type=radio] { width: auto; flex: none; margin-top: 3px; }
 label.check:has(input[type=radio]) { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+
+/* ---- v1.10: last worked on by ---- */
+.last-line { display: flex; align-items: center; gap: 6px; color: var(--muted); margin: -4px 0 10px; }
+.last-line .avatar { width: 20px; height: 20px; font-size: 9px; }
+#m-body .last-line { margin: 0 0 8px; padding: 0 4px; }
+.last-cell b { color: var(--text); font-weight: 600; }
