@@ -199,15 +199,21 @@ async function configureUpdater() {
   autoUpdater.on('update-not-available', () => { if (updateState.status === 'checking') { updateState.status = 'latest'; broadcastUpdate(); } });
   autoUpdater.on('download-progress', (p) => { updateState.status = 'downloading'; updateState.percent = Math.round(p.percent); broadcastUpdate(); });
   autoUpdater.on('update-downloaded', () => { updateState.status = 'downloaded'; broadcastUpdate(); installDownloaded(); });
-  autoUpdater.on('error', (e) => { log('update error', e?.message); if (['checking', 'downloading'].includes(updateState.status)) { updateState.status = 'error'; updateState.error = 'Could not get the update: ' + (e?.message || '').split('\n')[0]; broadcastUpdate(); } });
+  // "nothing published yet" (404 / missing latest.yml) is not an error for the user: there is simply no newer version
+  autoUpdater.on('error', (e) => {
+    log('update error', e?.message);
+    if (noUpdateYet(e)) { if (updateState.status === 'checking') { updateState.status = 'latest'; broadcastUpdate(); } return; }
+    if (['checking', 'downloading'].includes(updateState.status)) { updateState.status = 'error'; updateState.error = 'Could not get the update: ' + (e?.message || '').split('\n')[0]; broadcastUpdate(); }
+  });
   setTimeout(() => checkForUpdates(false), process.env.FIELDPLAN_DEV_UPDATES ? 2000 : 15000);
   setInterval(() => checkForUpdates(false), 12 * 3600e3); // every 12 hours
 }
+const noUpdateYet = (e) => /\b404\b|Cannot find latest|No published versions|Unable to find latest version|latest\.yml/i.test(String(e?.message || e || ''));
 async function checkForUpdates(manual) {
   if (!autoUpdater) { if (manual) dialog.showMessageBox({ message: 'Updates are not available in this version.' }); return; }
   if (!app.isPackaged && !process.env.FIELDPLAN_DEV_UPDATES) { if (manual) dialog.showMessageBox({ message: 'Update check only works in the installed app.' }); return; }
   if (manual) { updateState.status = 'checking'; broadcastUpdate(); config.skipVersion = null; saveConfig(); }
-  try { await autoUpdater.checkForUpdates(); } catch (e) { log('check failed', e.message); if (manual) { updateState.status = 'error'; updateState.error = e.message.split('\n')[0]; broadcastUpdate(); } }
+  try { await autoUpdater.checkForUpdates(); } catch (e) { log('check failed', e.message); if (manual) { if (noUpdateYet(e)) updateState.status = 'latest'; else { updateState.status = 'error'; updateState.error = e.message.split('\n')[0]; } broadcastUpdate(); } }
 }
 async function installDownloaded() {
   // On the main computer: back up the data first, then install and restart

@@ -2,6 +2,9 @@
 # every push to main checks whether the version in package.json has been released yet; if not, it is built and published.
 # (A version tag v1.2.3 or the "Run workflow" button work too.)
 # Every installed FieldPlan app checks these releases and offers the update to its users.
+#
+# The release is first created as a hidden draft. electron-builder uploads all files into it (installer, blockmap,
+# latest.yml) and only then is the release made public — so apps never see a half-finished release.
 name: Build & publish FieldPlan
 
 on:
@@ -24,8 +27,8 @@ jobs:
       publish: ${{ steps.c.outputs.publish }}
       version: ${{ steps.c.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Is this version already released?
+      - uses: actions/checkout@v5
+      - name: Is this version already released (completely)?
         id: c
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -35,20 +38,26 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$v" ]]; then
             echo "Tag $GITHUB_REF_NAME does not match package.json version $v"; exit 1
           fi
-          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          # complete = published (not a draft) and contains latest.yml
+          state="$(gh release view "v$v" --repo "$GITHUB_REPOSITORY" --json isDraft,assets --jq '(if .isDraft then "draft" else "public" end) + " " + ([.assets[].name] | map(select(. == "latest.yml")) | length | tostring)' 2>/dev/null || echo "none 0")"
+          echo "Release v$v: $state"
+          if [[ "$state" == "public 1" ]]; then
             echo "v$v is already released — nothing to do"; echo "publish=false" >> "$GITHUB_OUTPUT"
           else
-            echo "v$v is new — building and publishing"; echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "v$v still has to be (completely) released — building"; echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
 
   windows-installer:
     needs: check
     if: needs.check.outputs.publish == 'true'
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VERSION: ${{ needs.check.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -56,7 +65,27 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Build installer and publish the update
+      - name: Prepare the release as a hidden draft
+        shell: bash
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            gh release edit "v$VERSION" --draft=true
+          else
+            gh release create "v$VERSION" --draft --title "FieldPlan $VERSION" --notes "FieldPlan $VERSION" --target "$GITHUB_SHA"
+          fi
+
+      - name: Build installer and upload all files into the draft
         run: node scripts/release.js --ci
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check that every file is there
+        shell: bash
+        run: |
+          assets="$(gh release view "v$VERSION" --json assets --jq '[.assets[].name] | join(" ")')"
+          echo "Assets: $assets"
+          for f in "FieldPlan-Setup-$VERSION.exe" "FieldPlan-Setup-$VERSION.exe.blockmap" "latest.yml"; do
+            [[ " $assets " == *" $f "* ]] || { echo "Missing $f"; exit 1; }
+          done
+
+      - name: Make the release public
+        shell: bash
+        run: gh release edit "v$VERSION" --draft=false --latest --notes-file desktop/build/release-notes.md

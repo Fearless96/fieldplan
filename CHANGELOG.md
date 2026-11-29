@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+- Fixed: the update check could show "error 404" — releases are now only published once all update files are present
+- When no newer version exists yet, the update check simply reports that you have the latest version
+- Includes everything from 1.3.0: internal messages (chat person to person, groups, "Everyone" and per work order)
+
 ## 1.3.0
 - Internal messages: chat person to person, in group chats, in the "Everyone" channel and per work order
 - New messages arrive instantly, with a sound, a desktop/phone notification and an unread counter
