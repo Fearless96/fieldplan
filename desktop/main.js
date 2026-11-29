@@ -195,6 +195,7 @@ function buildTray() {
 
 // ---------------- updates (the user chooses when to install) ----------------
 let autoUpdater = null;
+let updateRepo = null; // { owner, repo } of the GitHub update source
 const updateState = { status: 'idle', version: null, notes: null, percent: 0, error: null, current: app.getVersion() };
 function broadcastUpdate() { for (const w of windows) w.webContents.send('update-state', updateState); }
 async function configureUpdater() {
@@ -209,10 +210,11 @@ async function configureUpdater() {
     const src = String(v.update_source || '').trim();
     const gh = src.match(/^(?:https?:\/\/github\.com\/|github:)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/);
     if (/^https?:\/\//.test(src) && !/github\.com/.test(src)) autoUpdater.setFeedURL({ provider: 'generic', url: src });
-    else if (gh) autoUpdater.setFeedURL({ provider: 'github', owner: gh[1], repo: gh[2] });
+    else if (gh) { autoUpdater.setFeedURL({ provider: 'github', owner: gh[1], repo: gh[2] }); updateRepo = { owner: gh[1], repo: gh[2] }; }
   } catch {}
   autoUpdater.on('update-available', (i) => {
     if (config.skipVersion === i.version) return;
+    if (config.holdUpdatesAt) { Object.assign(updateState, { status: 'held', version: i.version, held: config.holdUpdatesAt, error: null }); broadcastUpdate(); return; }
     Object.assign(updateState, { status: 'available', version: i.version, notes: typeof i.releaseNotes === 'string' ? i.releaseNotes : Array.isArray(i.releaseNotes) ? i.releaseNotes.map((n) => n.note).join('\n') : '', error: null });
     broadcastUpdate();
     if (![...windows].some((w) => w.isVisible()) && tray) tray.displayBalloon?.({ title: 'FieldPlan update available', content: `Version ${i.version} is ready to install. Open FieldPlan to install it.` });
@@ -250,8 +252,97 @@ async function installDownloaded() {
   autoUpdater.quitAndInstall(false, true);
 }
 
+// ---------------- going back to an earlier version (roll-back) ----------------
+// Safe by design: (1) a backup is made first, (2) the installer of that version is downloaded from the official
+// release and checked against its published SHA-512 checksum, (3) the data is kept (database changes are only ever
+// additions, so an older version can work with it) or — if chosen — replaced by a backup from before an update,
+// (4) automatic updates are paused at that version until the administrator resumes them.
+const semverCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+function repoFromConfig() {
+  if (updateRepo) return updateRepo;
+  const src = String(process.env.FIELDPLAN_UPDATE_REPO || require('../package.json').fieldplan?.updateSource || '');
+  const gh = src.match(/^(?:https?:\/\/github\.com\/|github:)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/);
+  return gh ? { owner: gh[1], repo: gh[2] } : null;
+}
+async function listReleases() {
+  const r = repoFromConfig();
+  if (!r) throw new Error('No GitHub update source configured');
+  const base = process.env.FIELDPLAN_RELEASES_API || `https://api.github.com/repos/${r.owner}/${r.repo}/releases?per_page=60`;
+  const res = await fetch(base, { headers: { 'User-Agent': 'FieldPlan', Accept: 'application/vnd.github+json' } });
+  if (!res.ok) throw new Error('Could not get the list of versions (' + res.status + ')');
+  const cur = app.getVersion();
+  return (await res.json()).filter((x) => !x.draft && !x.prerelease).map((x) => {
+    const version = String(x.tag_name || '').replace(/^v/, '');
+    const exe = (x.assets || []).find((a) => /\.exe$/i.test(a.name) && !/blockmap/i.test(a.name));
+    const yml = (x.assets || []).find((a) => a.name === 'latest.yml');
+    return { version, date: x.published_at, notes: x.body || '', installer: exe?.browser_download_url || null, size: exe?.size || 0, checksum_file: yml?.browser_download_url || null, current: version === cur, newer: semverCmp(version, cur) > 0, complete: !!(exe && yml) };
+  }).filter((x) => /^\d+\.\d+\.\d+$/.test(x.version)).sort((a, b) => semverCmp(b.version, a.version));
+}
+async function download(url, file, onProgress) {
+  const res = await fetch(url, { headers: { 'User-Agent': 'FieldPlan' }, redirect: 'follow' });
+  if (!res.ok) throw new Error('Download failed (' + res.status + ')');
+  const total = Number(res.headers.get('content-length')) || 0;
+  const out = fs.createWriteStream(file);
+  const hash = crypto.createHash('sha512');
+  let done = 0;
+  for await (const chunk of res.body) { hash.update(chunk); out.write(chunk); done += chunk.length; if (total) onProgress?.(Math.round((done / total) * 100)); }
+  await new Promise((r) => out.end(r));
+  return hash.digest('base64');
+}
+function copyRestore(snapshotDir, dataDir) {
+  const db = path.join(snapshotDir, 'fieldplan.db');
+  if (!fs.existsSync(db)) throw new Error('This backup has no database');
+  const target = path.join(dataDir, 'fieldplan.db');
+  for (const ext of ['-wal', '-shm']) fs.rmSync(target + ext, { force: true });
+  fs.copyFileSync(db, target);
+  const vk = path.join(snapshotDir, 'vault.key'); if (fs.existsSync(vk)) fs.copyFileSync(vk, path.join(dataDir, 'vault.key'));
+  const mirror = path.join(snapshotDir, '..', '..', 'uploads'), up = path.join(dataDir, 'uploads');
+  if (fs.existsSync(mirror)) { fs.mkdirSync(up, { recursive: true }); for (const f of fs.readdirSync(mirror)) if (!fs.existsSync(path.join(up, f))) fs.copyFileSync(path.join(mirror, f), path.join(up, f)); }
+}
+async function rollbackTo({ version, restore = null }) {
+  const rel = (await listReleases()).find((x) => x.version === version);
+  if (!rel || !rel.complete) throw new Error(`Version ${version} is not available for installation`);
+  if (rel.current) throw new Error('This version is already installed');
+  const say = (status, extra = {}) => { Object.assign(updateState, { status, version, error: null, ...extra }); broadcastUpdate(); };
+  // 1. safety backup of the data as it is now
+  if (config.mode === 'server' && serverReady) {
+    say('rollback-backup');
+    await postJson(serverUrl() + '/internal/backup', { reason: 'pre-rollback' }, { 'x-internal-token': INTERNAL_TOKEN });
+  }
+  // 2. download + verify the official installer of that version
+  say('rollback-download', { percent: 0 });
+  const dir = path.join(app.getPath('temp'), 'fieldplan-rollback'); fs.mkdirSync(dir, { recursive: true });
+  const exe = path.join(dir, `FieldPlan-Setup-${version}.exe`);
+  const yml = await (await fetch(rel.checksum_file, { headers: { 'User-Agent': 'FieldPlan' }, redirect: 'follow' })).text();
+  const expected = (yml.match(/^sha512:\s*(\S+)/m) || yml.match(/sha512:\s*(\S+)/) || [])[1];
+  if (!expected) throw new Error('The checksum of this version could not be read — nothing was changed');
+  const got = await download(rel.installer, exe, (pc) => say('rollback-download', { percent: pc }));
+  if (got !== expected) { fs.rmSync(exe, { force: true }); throw new Error('The downloaded installer is damaged or not the official file (checksum mismatch) — nothing was changed'); }
+  // 3. pause automatic updates at this version
+  config.holdUpdatesAt = version; config.skipVersion = null; saveConfig();
+  say('rollback-install');
+  log('roll-back to', version, restore ? 'with restore of ' + restore : 'keeping data');
+  // 4. stop the server, put back the chosen backup (optional), run the installer and quit
+  const dry = !!process.env.FIELDPLAN_ROLLBACK_DRYRUN; // tests: everything except running the installer
+  if (!dry) quitting = true;
+  if (restore && config.mode === 'server') {
+    await stopServer();
+    const dataDir = config.dataDir || defaultDataDir();
+    const snap = path.join(process.env.BACKUP_DIR || path.join(dataDir, 'backups'), 'snapshots', path.basename(String(restore)));
+    copyRestore(snap, dataDir);
+  }
+  if (dry) return { ok: true, dryRun: true, installer: exe, checksum: got, restored: !!restore };
+  await stopServer();
+  require('child_process').spawn(exe, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+  setTimeout(() => app.exit(0), 500);
+  return { ok: true };
+}
+ipcMain.handle('fp:releases', async () => { try { return { ok: true, releases: await listReleases(), held: config.holdUpdatesAt || null, current: app.getVersion() }; } catch (e) { return { ok: false, error: e.message, held: config.holdUpdatesAt || null, current: app.getVersion() }; } });
+ipcMain.handle('fp:rollback', async (e, opts) => { try { return await rollbackTo(opts || {}); } catch (err) { Object.assign(updateState, { status: 'error', error: err.message }); broadcastUpdate(); return { ok: false, error: err.message }; } });
+ipcMain.handle('fp:resume-updates', async () => { config.holdUpdatesAt = null; saveConfig(); updateState.status = 'idle'; checkForUpdates(true); return true; });
+
 // ---------------- IPC (used by the FieldPlan pages and the setup window) ----------------
-ipcMain.handle('fp:info', () => ({ version: app.getVersion(), mode: config.mode || null, serverUrl: serverUrl(), dataDir: config.dataDir || defaultDataDir(), defaultDataDir: defaultDataDir(), port: config.port || 3000, autostart: config.autostart !== false, platform: process.platform, hostname: require('os').hostname() }));
+ipcMain.handle('fp:info', () => ({ version: app.getVersion(), holdUpdatesAt: config.holdUpdatesAt || null, mode: config.mode || null, serverUrl: serverUrl(), dataDir: config.dataDir || defaultDataDir(), defaultDataDir: defaultDataDir(), port: config.port || 3000, autostart: config.autostart !== false, platform: process.platform, hostname: require('os').hostname() }));
 ipcMain.handle('fp:pick-folder', async (e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
 ipcMain.handle('fp:discover', async () => require('../lib/discovery').discover(1800));
 ipcMain.handle('fp:test', async (e, url) => { try { const v = await getJson(String(url).replace(/\/+$/, '') + '/api/version', 4000); return v.name === 'FieldPlan' ? { ok: true, version: v.version } : { ok: false, error: 'Not a FieldPlan server' }; } catch (err) { return { ok: false, error: err.message }; } });

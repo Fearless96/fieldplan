@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.0
+- Going back to an earlier version (Updates → Version history & going back, administrator): choose any earlier version and FieldPlan reinstalls it safely:
+  - a safety backup of all data is made first;
+  - the installer of that version is downloaded from the official release and checked against its published checksum — a damaged or unofficial download is refused and nothing changes;
+  - your data is kept (recommended), or — if you choose — put back from a backup made before an update;
+  - automatic updates pause at that version until you resume them, so it does not update forward again by itself.
+- Older versions work with newer data: database changes are only ever additions, so going back never damages data, and information of newer features comes back when you update again. Tested with versions 1.7.0, 1.5.0 and 1.3.3 on data of this version and back
+- Workstations follow the main computer: if the main computer went back, other computers offer to install the same version
+- The backups made right before updates and roll-backs (the 5 most recent) are always kept
+- Fixed: two backups made in the same second (e.g. a double click) no longer fail
+
 ## 1.8.0
 - Manuals in folders: make folders and subfolders (for example per brand, then per type of system: motors, remotes, sensors…), move manuals between folders, rename / move / delete folders (deleting a folder never deletes manuals; they move one level up). Existing categories became folders automatically. Search still looks through all folders and shows where each manual is. Also in the mechanic app, also offline
 - Manufacturer manuals: a "Manufacturers" folder with links to the official manuals published by Somfy (Oximo io motors, Telis / Situo / Smoove / Centralis remotes, receivers, Eolis sensors, TaHoma compatibility, download centres), Vestamatic (motors, Touch Control, UNI, Vesta Building Controller, interfaces, WIFI Centre) and WAREMA (download centre, WMS radio support, KNX manual), and the one Tedsen manual found online. For Halenco, Zisco, Defa Controls and Optisol no manuals are published online; their folders are ready for the PDFs from your supplier. Added automatically for sunblind companies, otherwise with the "Manufacturer manuals" button

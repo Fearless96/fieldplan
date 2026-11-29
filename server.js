@@ -944,6 +944,7 @@ app.get('/api/search', role(OFFICE), (req, res) => {
 const ctx = { db, all, get, run, insert, update, pick, wrap, need, can, role, isOffice, getSettings, nextNumber, tx, log, nowStr, today, num, bcrypt, crypto,
   mechanicCanSeeWO, mechanicCanSeeObject, openInvoices: () => openInvoices(), recalcInvoice: (id) => recalcInvoice(id), DATA_DIR, UPLOAD_DIR, runtime, PORT: () => PORT,
   hooks, FieldError, render, emailMeta, auth, pdfBridge, loadWorkorder: (id, user) => loadWorkorder(id, user), loadDoc: (t, id) => loadDoc(t, id), TOTAL_SQL };
+require('./lib/versioning').register(app, ctx);
 require('./lib/routes-extra')(app, ctx);
 require('./lib/routes-v12')(app, ctx);
 require('./lib/manual-folders').register(app, ctx);

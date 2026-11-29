@@ -27,6 +27,8 @@ On one computer you can also open several windows (**＋ Window** or Ctrl+Shift+
 
 ## Updates
 
+Went something wrong after an update? **Updates → Version history & going back** reinstalls an earlier version safely (safety backup first, checked installer, your data is kept, updates pause until you resume them).
+
 Publishing an update is one command (see **RELEASING.md**). Every FieldPlan app then shows *"Update available — Install now / Later / Skip"*, and the user decides when to install. On the main computer, a backup is made automatically before installing. Phones get the new version automatically.
 
 ## Backups
