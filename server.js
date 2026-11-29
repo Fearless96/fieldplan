@@ -459,18 +459,22 @@ app.post('/api/workorders/:id/materials', wrap((req, res) => {
   }
   if (!d.description) return res.status(400).json({ error: 'Description is required' });
   d.workorder_id = req.params.id; d.user_id = req.user.id;
-  res.json({ id: insert('wo_materials', d) });
+  const mid = insert('wo_materials', d);
+  try { hooks.materialChanged?.(null, get('SELECT * FROM wo_materials WHERE id=?', mid), req.user); } catch (e) { console.error('stock', e); }
+  res.json({ id: mid });
 }));
 app.put('/api/materials/:id', wrap((req, res) => {
   const m = get('SELECT * FROM wo_materials WHERE id=?', req.params.id);
   if (!m || (!isOffice(req.user) && m.user_id !== req.user.id)) return res.status(403).json({ error: 'No permission' });
   update('wo_materials', m.id, pick(req.body, ['description', 'qty', 'unit', ...(isOffice(req.user) && can(req.user, 'prices.view') ? ['unit_price', 'vat_rate'] : [])]));
+  try { hooks.materialChanged?.(m, get('SELECT * FROM wo_materials WHERE id=?', m.id), req.user); } catch (e) { console.error('stock', e); }
   res.json({ ok: true });
 }));
 app.delete('/api/materials/:id', wrap((req, res) => {
   const m = get('SELECT * FROM wo_materials WHERE id=?', req.params.id);
   if (!m || (!isOffice(req.user) && m.user_id !== req.user.id)) return res.status(403).json({ error: 'No permission' });
   run('DELETE FROM wo_materials WHERE id=?', m.id);
+  try { hooks.materialChanged?.(m, null, req.user); } catch (e) { console.error('stock', e); }
   res.json({ ok: true });
 }));
 
@@ -915,6 +919,12 @@ app.get('/api/dashboard', (req, res) => {
     overdue: fin ? openInvoices().filter((i) => i.due_date && i.due_date < today() && i.status !== 'draft') : [],
     unmatched: can(req.user, 'bank') ? get('SELECT COUNT(*) c FROM bank_transactions WHERE invoice_id IS NULL AND amount > 0').c : 0,
     todayAppointments: all(`SELECT a.*, u.name user_name, u.color user_color, w.number wo_number, o.city object_city FROM appointments a JOIN users u ON u.id=a.user_id LEFT JOIN workorders w ON w.id=a.workorder_id LEFT JOIN objects o ON o.id=w.object_id WHERE a.start <= ? AND a.end >= ? ORDER BY u.name, a.start`, dayEnd, dayStart),
+    longestWaiting: can(req.user, 'workorders.view') ? all(`SELECT w.id, w.number, w.title, w.status, w.priority, w.created_at, c.name customer_name, o.city object_city,
+      (SELECT MIN(a.start) FROM appointments a WHERE a.workorder_id=w.id AND a.end >= datetime('now','localtime')) next_visit,
+      (SELECT GROUP_CONCAT(u.name, ', ') FROM workorder_mechanics m JOIN users u ON u.id=m.user_id WHERE m.workorder_id=w.id) mechanics
+      FROM workorders w LEFT JOIN customers c ON c.id=w.customer_id LEFT JOIN objects o ON o.id=w.object_id
+      WHERE w.status IN ('new','planned','in_progress') AND w.archived_at IS NULL ORDER BY w.created_at ASC, w.id ASC LIMIT 6`) : [],
+    lowStock: can(req.user, 'inventory', 'items.edit') ? ctx.lowStock?.() || [] : [],
     maintenanceDue: all("SELECT id,code,name,city,next_maintenance FROM objects WHERE next_maintenance IS NOT NULL AND next_maintenance != '' AND next_maintenance <= date('now','+60 days') ORDER BY next_maintenance LIMIT 10")
   });
 });
@@ -944,6 +954,7 @@ require('./lib/mailer').register(app, ctx);
 require('./lib/dunning').register(app, ctx);
 require('./lib/custforms').register(app, ctx);
 require('./lib/archive').register(app, ctx);
+require('./lib/inventory').register(app, ctx);
 
 // SPA fallback
 app.get(/^\/(?!api|files|print).*/, (req, res) => (runtime.isPackaged ? res.type('html').send(runtime.getAsset('index.html')) : res.sendFile(path.join(__dirname, 'public', 'index.html'))));

@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('fieldplanDesktop', {
   saveSetup: (cfg) => ipcRenderer.invoke('fp:save-setup', cfg),
   openSetup: () => ipcRenderer.invoke('fp:open-setup'),
   newWindow: (asOtherUser) => ipcRenderer.invoke('fp:new-window', asOtherUser),
+  minimize: () => ipcRenderer.invoke('fp:minimize'),
   updateState: () => ipcRenderer.invoke('fp:update-state'),
   checkUpdates: () => ipcRenderer.invoke('fp:update-check'),
   installUpdate: () => ipcRenderer.invoke('fp:update-install'),

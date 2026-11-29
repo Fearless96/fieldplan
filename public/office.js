@@ -13,6 +13,7 @@ route(/^#\/dashboard$/, async () => {
     <div class="kpi" onclick="go('#/workorders?status=planned,in_progress')"><div class="l">Planned / in progress</div><div class="v">${d.wo.planned} / ${d.wo.in_progress}</div></div>
     <div class="kpi" onclick="go('#/workorders?status=completed')"><div class="l">Completed, to invoice</div><div class="v">${d.toInvoice.length}</div></div>
     ${d.finance ? `<div class="kpi" onclick="go('#/invoices')"><div class="l">Open invoices</div><div class="v">${fmt.money(d.openInvoices.amount)}</div><div class="small muted">${d.openInvoices.count} invoices · ${d.overdue.length} overdue · ${d.unmatched} unmatched payments</div></div>` : ''}</div>
+  ${dashWaiting(d.longestWaiting)}${dashLowStock(d.lowStock)}
   <div class="grid2"><div class="panel"><div class="panel-head"><h2>Today in the field</h2></div>
     ${d.todayAppointments.length ? `<table class="list"><tbody>${d.todayAppointments.map((a) => `<tr class="click" onclick="${a.workorder_id ? `go('#/workorders/${a.workorder_id}')` : ''}"><td>${avatar(a.user_name, a.user_color)}</td><td>${esc(a.user_name)}</td><td class="nowrap">${fmt.time(a.start)}–${fmt.time(a.end)}</td><td>${esc(a.wo_number || '')} ${esc(a.title)}<div class="muted small">${esc(a.object_city || '')}</div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nothing planned today</div>'}</div>
   <div class="panel" data-perm="invoices.view workorders.view"><div class="panel-head"><h2>Ready to invoice</h2></div>
@@ -22,6 +23,25 @@ route(/^#\/dashboard$/, async () => {
   <div class="panel ${d.finance ? '' : 'hidden'}"><div class="panel-head"><h2>Overdue invoices</h2></div>
     ${d.overdue.length ? `<table class="list"><tbody>${d.overdue.map((i) => `<tr class="click" onclick="go('#/invoices/${i.id}')"><td>${esc(i.number)}</td><td>${esc(i.customer_name)}</td><td>${fmt.date(i.due_date)}</td><td class="r">${fmt.money(i.open_amount)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No overdue invoices</div>'}</div></div>`;
 });
+
+// Longest waiting active work order (new / planned / in progress), oldest first
+const waitDays = (s) => Math.max(0, Math.floor((Date.now() - new Date(String(s).replace(' ', 'T') + 'Z').getTime()) / 864e5));
+function dashWaiting(list) {
+  if (!list || !list.length) return '';
+  const [top, ...rest] = list;
+  const row = (w) => `<tr class="click" onclick="go('#/workorders/${w.id}')"><td class="nowrap"><b>${waitDays(w.created_at)}</b> <span class="small muted">days</span></td><td>${esc(w.number)}</td><td>${esc(w.title)}<div class="small muted">${esc(w.customer_name || '')}${w.object_city ? ' · ' + esc(w.object_city) : ''}</div></td><td>${badge(w.status)}</td><td class="small">${w.next_visit ? fmt.dt(w.next_visit.replace('T', ' ')) : '<span class="muted">not planned</span>'}</td></tr>`;
+  return `<div class="panel waiting-panel"><div class="panel-head"><h2>⏳ Longest waiting</h2><div class="actions"><a class="btn sm" href="#/workorders?status=new,planned,in_progress">All active work orders</a></div></div>
+    <div class="waiting-top click" onclick="go('#/workorders/${top.id}')"><div class="waiting-days">${waitDays(top.created_at)}<small>days waiting</small></div>
+      <div class="grow"><div><b>${esc(top.number)} — ${esc(top.title)}</b> ${badge(top.status)}${top.priority === 'urgent' || top.priority === 'high' ? ` <span class="badge rejected">${esc(top.priority === 'urgent' ? 'Urgent' : 'High')}</span>` : ''}</div>
+      <div class="small muted">${esc(top.customer_name || '')}${top.object_city ? ' · ' + esc(top.object_city) : ''} · <span>created</span> ${fmt.date(top.created_at.slice(0, 10))}</div>
+      <div class="small">${top.next_visit ? `<span>Next visit:</span> <b>${fmt.dt(top.next_visit.replace('T', ' '))}</b>` : '<b style="color:var(--bad)">Not planned yet</b>'}${top.mechanics ? ` · ${esc(top.mechanics)}` : ''}</div></div></div>
+    ${rest.length ? `<table class="list" style="margin-top:8px"><tbody>${rest.map(row).join('')}</tbody></table>` : ''}</div>`;
+}
+function dashLowStock(list) {
+  if (!list || !list.length) return '';
+  return `<div class="panel lowstock-panel"><div class="panel-head"><h2>📦 <span>Low stock (${list.length})</span></h2><div class="actions"><a class="btn sm" href="#/inventory">Inventory</a></div></div>
+    <div class="flex wrap">${list.slice(0, 8).map((i) => `<a class="stock-chip" href="#/inventory?item=${i.id}"><b>${esc(i.name)}</b> <span class="${i.stock <= 0 ? 'out' : ''}">${fmt.num(i.stock)} ${esc(i.unit || '')}</span> <span class="small muted">/ min ${fmt.num(i.min_stock)}</span></a>`).join('')}${list.length > 8 ? `<a class="stock-chip" href="#/inventory">+${list.length - 8}</a>` : ''}</div></div>`;
+}
 
 // ---------- customers ----------
 const CUSTOMER_FIELDS = [
@@ -298,6 +318,8 @@ function editUser(u, catalog, reload) {
 }
 
 // ---------- settings ----------
+const BACKUP_FREQ = [['15', 'Every 15 minutes (when something changed)'], ['60', 'Every hour'], ['240', 'Every 4 hours'], ['360', 'Every 6 hours'], ['720', 'Twice a day (every 12 hours)'], ['1440', 'Once every 24 hours (standard)'], ['10080', 'Once a week']];
+const backupFreqLabel = (v) => (BACKUP_FREQ.find(([k]) => k === String(v || 1440)) || [0, `every ${v} minutes`])[1];
 route(/^#\/settings$/, async () => {
   const s = await api.get('/api/settings');
   const el = page('Settings', '<button class="btn primary" id="save">Save settings</button>');
@@ -312,7 +334,7 @@ route(/^#\/settings$/, async () => {
       '<div class="wide small muted">Building blocks: <span class="code">{PREFIX}</span> prefix above, <span class="code">{YYYY}</span> year, <span class="code">{YY}</span> short year, <span class="code">{MM}</span> month, <span class="code">{SEQ4}</span> sequence with 4 digits (0001). Example <span class="code">INV-{YY}{MM}-{SEQ3}</span> → INV-2611-001. Each document can also get its own title and number when you edit it.</div>'])}
     ${sec('Payment hold', [{ name: 'auto_hold_days', label: 'Put customers on hold automatically after … days overdue (0 = off)', type: 'number' }, { name: 'auto_release_on_payment', label: 'Release automatic holds when paid', type: 'checkbox', value: SETTINGS.auto_release_on_payment === '1' ? 1 : 0 },
       { name: 'hold_blocks_planning', label: 'Block new work & planning for customers on hold', type: 'checkbox', value: SETTINGS.hold_blocks_planning === '1' ? 1 : 0 }, { name: 'hold_blocks_quotes', label: 'Block new quotations for customers on hold', type: 'checkbox', value: SETTINGS.hold_blocks_quotes === '1' ? 1 : 0 }])}
-    ${sec('Backups', [{ name: 'backup_interval_minutes', label: 'Back up every … minutes (when something changed)', type: 'number' }, { name: 'backup_keep_days', label: 'Keep daily backups for … days', type: 'number' }, '<div class="wide small"><a href="#/backups">Backups, second location & restore →</a> · <a href="#/remote">Remote access for mechanics →</a> · <a href="#/measurement-forms">Measurement forms →</a></div>'])}
+    ${sec('Backups', [{ name: 'backup_interval_minutes', label: 'How often is a backup made?', type: 'select', empty: false, options: BACKUP_FREQ, value: String(s.backup_interval_minutes || 1440) }, { name: 'backup_keep_days', label: 'Keep daily backups for … days', type: 'number' }, '<div class="wide small"><a href="#/backups">Backups, second location & restore →</a> · <a href="#/remote">Remote access for mechanics →</a> · <a href="#/measurement-forms">Measurement forms →</a></div>'])}
     ${sec('Sign-in / session length', [{ name: 'session_days_mechanic', label: 'Mechanics stay signed in for (days)', type: 'number' }, { name: 'session_days_office', label: 'Office staff stay signed in for (days)', type: 'number' }, '<div class="wide small muted">A sign-in is valid for this period from the moment of signing in; after that the user has to sign in again. Changes apply to the next sign-in. You can override it per profile under Users & permissions.</div>'])}
     ${sec('Customizable lists (comma separated)', [{ name: 'order_types', label: 'Work order types', wide: true }, { name: 'object_types', label: 'Object types', wide: true }, { name: 'item_categories', label: 'Item categories', wide: true }, { name: 'object_custom_fields', label: 'Extra fields on objects', wide: true }, { name: 'item_custom_fields', label: 'Extra fields on items', wide: true }])}
   </form><div class="panel"><h2>My password</h2><button class="btn" id="pw">Change my password</button></div>`;

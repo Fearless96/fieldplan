@@ -109,6 +109,9 @@ function openWindow({ newUser = false } = {}) {
   });
   windows.add(w);
   w.on('closed', () => windows.delete(w));
+  // back from the taskbar after "Minimize": return to full screen
+  w.on('restore', () => { if (w.__restoreFullScreen) { w.__restoreFullScreen = false; setTimeout(() => { if (!w.isDestroyed()) w.setFullScreen(true); }, 50); } });
+  w.on('focus', () => { if (w.__restoreFullScreen && !w.isMinimized()) { w.__restoreFullScreen = false; w.setFullScreen(true); } });
   w.once('ready-to-show', () => { w.show(); w.setFullScreen(true); if (updateState.status === 'available' || updateState.status === 'downloaded') w.webContents.send('update-state', updateState); });
   w.on('close', (e) => {
     // On the main computer the server keeps running in the tray when the last window closes
@@ -275,6 +278,14 @@ ipcMain.handle('fp:update-install', async () => {
 });
 ipcMain.handle('fp:update-skip', () => { config.skipVersion = updateState.version; saveConfig(); updateState.status = 'idle'; broadcastUpdate(); });
 ipcMain.handle('fp:new-window', (e, newUser) => { openWindow({ newUser: !!newUser }); });
+// Minimize to the taskbar; clicking FieldPlan in the taskbar brings it back in full screen
+ipcMain.handle('fp:minimize', (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (!w) return;
+  w.__restoreFullScreen = w.isFullScreen() || w.__restoreFullScreen;
+  if (w.isFullScreen()) { w.once('leave-full-screen', () => setTimeout(() => w.minimize(), 50)); w.setFullScreen(false); }
+  else w.minimize();
+});
 ipcMain.handle('fp:open-setup', () => openSetup());
 
 // ---------------- start ----------------

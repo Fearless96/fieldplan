@@ -217,7 +217,7 @@ const NAV = [
   { href: '#/bank', ico: '🏦', label: 'Bank', perm: ['bank'] },
   { href: '#/holds', ico: '⛔', label: 'Payment holds', perm: ['customers.hold'] }, { href: '#/letters', ico: '📄', label: 'Payment letters', perm: ['letters'] },
   { sec: 'Knowledge' }, { href: '#/manuals', ico: '📖', label: 'Manuals' }, { href: '#/vault', ico: '🔐', label: 'Password vault', perm: ['vault.view'] },
-  { sec: 'Data' }, { href: '#/items', ico: '📦', label: 'Item database' }, { href: '#/templates', ico: '🎨', label: 'Layouts & templates', perm: ['templates.edit'] },
+  { sec: 'Data' }, { href: '#/items', ico: '📦', label: 'Item database' }, { href: '#/inventory', ico: '🏷', label: 'Inventory', perm: ['inventory', 'items.edit'] }, { href: '#/templates', ico: '🎨', label: 'Layouts & templates', perm: ['templates.edit'] },
   { href: '#/datasheets', ico: '📋', label: 'Data sheets & forms', perm: ['measurements.edit'] }, { href: '#/import', ico: '📥', label: 'Import data', perm: ['import'] }, { href: '#/archive', ico: '🗄', label: 'Archive', perm: ['archive'] },
   { sec: 'System', roles: ['admin'] }, { href: '#/users', ico: '🔑', label: 'Users & permissions', roles: ['admin'] }, { href: '#/backups', ico: '💾', label: 'Backups', roles: ['admin'] }, { href: '#/remote', ico: '🌍', label: 'Remote access', roles: ['admin'] }, { href: '#/updates', ico: '🔄', label: 'Updates', roles: ['admin'] }, { href: '#/settings', ico: '⚙', label: 'Settings', roles: ['admin'] }
 ];

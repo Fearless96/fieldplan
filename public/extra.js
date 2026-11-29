@@ -209,7 +209,8 @@ route(/^#\/backups$/, async () => {
     el.innerHTML = `<div class="grid2"><div class="panel"><h2>Status</h2>
       ${st.last_error ? `<div class="hold-banner">⚠ Last backup failed: ${esc(st.last_error)}</div>` : ''}
       <div class="kv"><div>Last backup</div><div><b>${st.last ? fmt.dt(st.last.created) + ` (${ageMin < 60 ? ageMin + ' min' : Math.round(ageMin / 60) + ' h'} ago)` : 'none yet'}</b></div>
-      <div>Schedule</div><div>every ${esc(SETTINGS.backup_interval_minutes || 15)} minutes when something changed, at least every hour; kept: everything from the last 24 h, one per day for ${esc(SETTINGS.backup_keep_days || 30)} days, one per week for 6 months</div>
+      <div>Schedule</div><div><select id="bfreq" style="width:auto">${BACKUP_FREQ.map(([k, l]) => `<option value="${k}" ${String(SETTINGS.backup_interval_minutes || 1440) === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+        <div class="small muted"><span>Kept: everything from the last 24 h, one per day for</span> ${esc(SETTINGS.backup_keep_days || 30)} <span>days, one per week for 6 months.</span> <span>Before every update a backup is always made.</span></div></div>
       <div>Backup folder</div><div class="code small">${esc(d.folder)}</div>
       <div>Second location</div><div>${d.extra ? `<span class="code small">${esc(d.extra)}</span>${st.extra_error ? `<div style="color:var(--bad)">⚠ ${esc(st.extra_error)}</div>` : st.extra_last ? `<div class="small muted">last copy ${fmt.dt(st.extra_last)}</div>` : ''}` : '<span style="color:var(--bad)">⚠ not set</span>'}</div></div></div>
       <div class="panel"><h2>Second backup location</h2><p class="small">Backups on the same computer don't help if that computer breaks or is stolen. Choose a second location: an external USB disk, a NAS (\\\\server\\share) or a OneDrive / Dropbox / Google Drive folder. Every backup is copied there too.</p>
@@ -226,6 +227,7 @@ route(/^#\/backups$/, async () => {
     };
     $$('[data-restore]', el).forEach((b) => (b.onclick = () => restore({ name: b.dataset.restore }, 'the backup of ' + fmt.dt(d.backups.find((x) => x.name === b.dataset.restore).created))));
     $('#rgo').onclick = () => $('#rp').value && restore({ path: $('#rp').value }, 'from ' + $('#rp').value);
+    $('#bfreq').onchange = async (e) => { SETTINGS = await api.put('/api/settings', { backup_interval_minutes: e.target.value }); toast('Backup schedule saved: ' + tr(backupFreqLabel(e.target.value)), 'ok'); };
     $('#bxs').onclick = async () => { SETTINGS = await api.put('/api/settings', { backup_extra_dir: $('#bx').value.trim() }); await api.post('/api/backups'); toast('Saved — backup copied', 'ok'); load(); };
     if ($('#bpick')) $('#bpick').onclick = async () => { const p = await window.fieldplanDesktop.pickFolder(); if (p) $('#bx').value = p; };
     if ($('#rpick')) $('#rpick').onclick = async () => { const p = await window.fieldplanDesktop.pickFolder(); if (p) $('#rp').value = p; };

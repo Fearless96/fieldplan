@@ -33,6 +33,7 @@
     const u = document.querySelector('.topbar .user');
     if (!u || u.querySelector('[data-newwin]')) return;
     u.insertAdjacentHTML('afterbegin', '<button class="btn sm" data-newwin title="Open a second window, e.g. for another department or user">＋ Window</button>');
+    if (D.minimize) { u.insertAdjacentHTML('beforeend', '<button class="btn sm min-btn" data-minimize title="Minimize to the taskbar — click FieldPlan in the taskbar to return in full screen">▁ Minimize</button>'); u.querySelector('[data-minimize]').onclick = () => D.minimize(); }
     u.querySelector('[data-newwin]').onclick = () => modal({ title: 'Open another window', body: '<p>Open a second FieldPlan window. You can sign in there as another user (for example the planner and the administration on the same computer).</p>',
       buttons: [{ label: 'Same user', onClick: (c) => { c(); D.newWindow(false); } }, { label: 'Sign in as another user', cls: 'primary', onClick: (c) => { c(); D.newWindow(true); } }] });
   };

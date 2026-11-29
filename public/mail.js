@@ -3,15 +3,15 @@
 'use strict';
 const MAIL_PRESETS = [
   ['', 'Choose your provider…'],
-  ['m365', 'Microsoft 365 / Outlook.com / Hotmail', { smtp_host: 'smtp.office365.com', smtp_port: 587, smtp_security: 'starttls', imap_host: 'outlook.office365.com', imap_port: 993, imap_security: 'ssl' }],
-  ['gmail', 'Gmail / Google Workspace (app password)', { smtp_host: 'smtp.gmail.com', smtp_port: 465, smtp_security: 'ssl', imap_host: 'imap.gmail.com', imap_port: 993 }],
-  ['icloud', 'iCloud Mail', { smtp_host: 'smtp.mail.me.com', smtp_port: 587, smtp_security: 'starttls', imap_host: 'imap.mail.me.com', imap_port: 993 }],
+  ['m365', 'Microsoft 365 / Outlook.com / Hotmail', { smtp_host: 'smtp.office365.com', smtp_port: 587, smtp_security: 'starttls', imap_host: 'outlook.office365.com', imap_port: 993, imap_security: 'ssl', webmail_url: 'https://outlook.office.com/mail/' }],
+  ['gmail', 'Gmail / Google Workspace (app password)', { smtp_host: 'smtp.gmail.com', smtp_port: 465, smtp_security: 'ssl', imap_host: 'imap.gmail.com', imap_port: 993, webmail_url: 'https://mail.google.com/' }],
+  ['icloud', 'iCloud Mail', { smtp_host: 'smtp.mail.me.com', smtp_port: 587, smtp_security: 'starttls', imap_host: 'imap.mail.me.com', imap_port: 993, webmail_url: 'https://www.icloud.com/mail' }],
   ['kpn', 'KPN Mail', { smtp_host: 'smtp.kpnmail.nl', smtp_port: 587, smtp_security: 'starttls', imap_host: 'imap.kpnmail.nl', imap_port: 993 }],
   ['ziggo', 'Ziggo', { smtp_host: 'smtp.ziggo.nl', smtp_port: 587, smtp_security: 'starttls', imap_host: 'imap.ziggo.nl', imap_port: 993 }],
   ['transip', 'TransIP', { smtp_host: 'smtp.transip.email', smtp_port: 465, smtp_security: 'ssl', imap_host: 'imap.transip.email', imap_port: 993 }],
   ['strato', 'Strato', { smtp_host: 'smtp.strato.com', smtp_port: 465, smtp_security: 'ssl', imap_host: 'imap.strato.com', imap_port: 993 }],
-  ['yahoo', 'Yahoo Mail', { smtp_host: 'smtp.mail.yahoo.com', smtp_port: 465, smtp_security: 'ssl', imap_host: 'imap.mail.yahoo.com', imap_port: 993 }],
-  ['gmx', 'GMX', { smtp_host: 'mail.gmx.net', smtp_port: 587, smtp_security: 'starttls', imap_host: 'imap.gmx.net', imap_port: 993 }],
+  ['yahoo', 'Yahoo Mail', { smtp_host: 'smtp.mail.yahoo.com', smtp_port: 465, smtp_security: 'ssl', imap_host: 'imap.mail.yahoo.com', imap_port: 993, webmail_url: 'https://mail.yahoo.com/' }],
+  ['gmx', 'GMX', { smtp_host: 'mail.gmx.net', smtp_port: 587, smtp_security: 'starttls', imap_host: 'imap.gmx.net', imap_port: 993, webmail_url: 'https://www.gmx.net/' }],
   ['other', 'Other (fill in the server details yourself)']
 ];
 const MAIL_KIND_LABEL = { invoice: 'Invoice', quote: 'Quotation', reminder: 'Payment reminder', appointment: 'Appointment confirmation', workorder: 'Work order completed', letter: 'Letter', customer_form: 'Customer form', forward: 'Forwarded' };
@@ -30,6 +30,7 @@ function mailAccountForm(el, acc, { title, onSave, onDelete, testBody = {}, intr
       { name: 'imap_enabled', label: 'Read replies from this mailbox (IMAP) — replies are recognised automatically and stored with the record', type: 'checkbox', wide: true },
       { name: 'imap_host', label: 'Incoming mail server (IMAP)' }, { name: 'imap_port', label: 'IMAP port', type: 'number' },
       { name: 'imap_security', label: 'IMAP security', type: 'select', empty: false, options: [['ssl', 'SSL/TLS (usually port 993)'], ['starttls', 'STARTTLS (usually port 143)'], ['none', 'None (not recommended)']] },
+      { name: 'webmail_url', label: 'Webmail address (for the "Sign in to email" button)', placeholder: 'e.g. https://outlook.office.com', wide: true },
       { name: 'signature', label: 'Signature (added under every email)', type: 'textarea', wide: true, rows: 3 }], acc)}</form>
     <div class="flex wrap" style="margin-top:10px"><button class="btn primary" id="maSave">Save</button><button class="btn" id="maTest">Test connection</button><button class="btn" id="maTestSend">Send test email to myself</button>${onDelete && acc.id ? '<button class="btn danger" id="maDel">Unlink</button>' : ''}<span id="maRes" class="small"></span></div>
     ${acc.last_error ? `<p class="small" style="color:var(--bad)">Last mailbox check: ${esc(acc.last_error)}</p>` : acc.last_check ? `<p class="small muted">Mailbox last checked ${fmt.dt(acc.last_check)}</p>` : ''}`;
@@ -139,7 +140,7 @@ new MutationObserver(() => {
 
 // ---------- Email overview ----------
 route(/^#\/mail$/, async () => {
-  const el = page('Email', '<button class="btn" id="mlCheck">↻ Check mailboxes now</button><button class="btn primary" id="mlNew">✉ New email</button>');
+  const el = page('Email', '<button class="btn" id="mlWeb" title="Open the sign-in page of your mailbox in the browser">🔑 Sign in to email</button><button class="btn" id="mlCheck">↻ Check mailboxes now</button><button class="btn primary" id="mlNew">✉ New email</button>');
   let tab = 'sent';
   el.innerHTML = `<div class="tabs" id="mlT"></div><div id="mlC"></div>`;
   const show = async () => {
@@ -160,8 +161,16 @@ route(/^#\/mail$/, async () => {
   tabs($('#mlT'), [['sent', 'Sent'], ['in', 'Received replies']], tab, (k) => { tab = k; show(); });
   show();
   $('#mlNew').onclick = () => composeMail({ kind: 'forward' });
+  $('#mlWeb').onclick = () => openWebmail();
   $('#mlCheck').onclick = async () => { const r = await api.post('/api/mail/check').catch(fail); if (r) { const bad = r.accounts.filter((a) => a.last_error); toast(r.accounts.length ? (bad.length ? 'Checked — problem: ' + bad[0].last_error : 'Mailboxes checked') : 'No mailbox with "read replies" switched on', bad.length ? 'error' : 'ok'); show(); } };
 });
+// opens the sign-in page of the linked mailbox (webmail) — in the desktop app it opens in the normal web browser
+async function openWebmail() {
+  const w = await api.get('/api/mail/webmail');
+  if (w.url) { window.open(w.url, '_blank', 'noopener'); return; }
+  modal({ title: 'Sign in to email', body: `<p>${w.has_account ? 'The web address of your mailbox is not known yet.' : 'No email account is linked yet.'}</p><p class="small muted">${w.has_account ? 'Enter it under My account → Webmail address (for example https://outlook.office.com or the webmail of your provider).' : 'Link your mailbox under My account; choose your provider and the webmail address is filled in for you.'}</p>`,
+    buttons: [{ label: 'Close' }, { label: 'Open My account', cls: 'primary', onClick: (c) => { c(); go('#/account'); } }] });
+}
 // an email saved from Outlook (.eml) is processed exactly like a reply that arrived in a linked mailbox
 async function uploadEml(file) {
   const res = await fetch('/api/mail/incoming', { method: 'POST', body: file, headers: { 'Content-Type': 'message/rfc822' }, credentials: 'same-origin' });

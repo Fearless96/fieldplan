@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0
+- Backups: choose how often a backup is made (every 15 minutes up to once a week) under Backups or Settings. The standard is now once every 24 hours; installations still on the old standard (15 minutes) move along once. A backup is still made before every update
+- Email page: "Sign in to email" opens the sign-in page of your mailbox (webmail) in the browser. Filled in automatically for Outlook / Microsoft 365, Gmail, iCloud, Yahoo and GMX; for other providers enter the webmail address under My account
+- Dashboard: "Longest waiting" shows the active work order that has been waiting longest (with days waiting, status, next visit and mechanics), followed by the next ones
+- Inventory (Data → Inventory): stock per item with a minimum, order quantity and storage location. Items at or below their minimum are shown at the top with how much is left and how much to order (also on the dashboard). Book received, issued and counted stock with a full history; materials registered on work orders are deducted automatically (and put back when removed). An existing "Min. stock" extra field becomes the minimum
+- Windows app: "Minimize" button in the top bar — the window goes to the taskbar; click FieldPlan in the taskbar and it comes back in full screen
+
 ## 1.5.0
 - Email: every user can link their own mailbox under "My account" (presets for Microsoft 365/Outlook, Gmail, iCloud, KPN, Ziggo, TransIP, Strato and more; password stored encrypted), and the administrator can add a company account as fallback. Send invoices, quotations, payment reminders, appointment confirmations, completed work orders and letters, or forward a record with its attachments. On the main computer documents are attached as real PDF files
 - Automatic emails (optional, Settings → Email): an appointment confirmation when a work order is planned (one per visit, listing all mechanics) and the signed work order as PDF when the customer signs. All email texts can be changed, in the company language

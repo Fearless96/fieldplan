@@ -31,6 +31,8 @@ Publishing an update is one command (see **RELEASING.md**). Every FieldPlan app 
 
 ## Backups
 
+Choose how often a backup is made under **Backups** (standard: once every 24 hours).
+
 - Automatic every **15 minutes** when something changed, and at least once an hour, with an integrity check.
 - Kept: everything from the last 24 hours, one per day for 30 days, and one per week for 6 months.
 - A copy goes to the **second location** (USB, NAS or cloud folder). If that location is unreachable, **Backups** shows a warning.
@@ -62,6 +64,7 @@ Publishing an update is one command (see **RELEASING.md**). Every FieldPlan app 
 | Overdue payments | Popup in Payment holds asks how to continue (reminder, letter, hold, arrangement, collection). Reminder letters in three levels are drafted automatically and checked before sending. |
 | Customer forms | Your own new-customer form, sent by email with a key; filled in online or by replying, processed automatically into a customer and location. |
 | Archive | Archive finished records (manually or automatically) and restore them with one click. |
+| Inventory | Stock per item with minimum, order quantity and location; low stock at the top and on the dashboard; received / issued / counted with history; materials on work orders deducted automatically. |
 | Information | The (i) button on every page and form explains what each field is for and what is required. |
 | Clear errors | Problems point at the field that needs attention, never a technical database message. |
 
