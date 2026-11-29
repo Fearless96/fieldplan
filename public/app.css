@@ -196,7 +196,8 @@ table.lines-edit tr.textline td { background: var(--panel-2); }
 
 .hold-banner { background: var(--danger-bg); border: 1px solid var(--danger-line); color: var(--danger-text); border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
 .badge.hold { background: var(--danger-bg); color: #a3281d; }
-.offline-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 80; background: #b26a00; color: #fff; text-align: center; font-size: 13px; padding: 4px 8px; }
+.offline-bar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 80; background: #b26a00; color: #fff; text-align: center; font-size: 12px; padding: 4px 8px; }
+.m-shell ~ .offline-bar, body:has(.m-nav) .offline-bar { bottom: calc(52px + env(safe-area-inset-bottom)); }
 .update-bar { background: var(--info-bg); border-bottom: 1px solid var(--info-line); padding: 8px 16px; display: flex; gap: 10px; align-items: center; font-size: 13px; }
 
 .field-error { border-color: var(--bad) !important; outline: 2px solid rgba(200,66,59,.25) !important; }

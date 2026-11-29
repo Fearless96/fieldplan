@@ -1,5 +1,5 @@
 /* FieldPlan service worker: app works as an installed phone app and the agenda/work orders stay readable without connection */
-const VERSION = 'fp-v6';
+const VERSION = 'fp-v7';
 const SHELL = ['/', '/index.html', '/app.css', '/core.js', '/office.js', '/workorders.js', '/planning.js', '/docs.js', '/mechanic.js', '/extra.js', '/offline.js', '/desktop.js', '/knowledge.js', '/chat.js', '/icon.svg', '/icon-192.png', '/manifest.json'];
 const API_CACHE = 'fp-api';
 const CACHEABLE_API = [/^\/api\/me$/, /^\/api\/settings$/, /^\/api\/appointments/, /^\/api\/workorders(\/\d+)?(\?.*)?$/, /^\/api\/measurement-forms/, /^\/api\/objects\/\d+\/(history|measurements)$/, /^\/api\/items/, /^\/api\/mechanics$/, /^\/api\/manuals/];
@@ -25,9 +25,10 @@ self.addEventListener('fetch', (e) => {
     }).catch(() => caches.open(API_CACHE).then((c) => c.match(req)).then((m) => m || new Response(JSON.stringify({ error: 'No connection — this information is not available offline' }), { status: 503, headers: { 'Content-Type': 'application/json' } }))));
     return;
   }
-  // photos / files: cache after first view
+  // photos and PDFs (e.g. product manuals): kept after the first download, so they also open without connection
   if (url.pathname.startsWith('/files/')) {
-    e.respondWith(caches.open(API_CACHE).then((c) => c.match(req).then((m) => m || fetch(req).then((res) => { if (res.ok && /^image\//.test(res.headers.get('content-type') || '')) c.put(req, res.clone()); return res; }))));
+    const keep = (res) => res.ok && /^(image\/|application\/pdf)/.test(res.headers.get('content-type') || '') && Number(res.headers.get('content-length') || 0) < 30 * 1024 * 1024;
+    e.respondWith(caches.open(API_CACHE).then((c) => c.match(req, { ignoreSearch: true }).then((m) => m || fetch(req).then((res) => { if (keep(res)) c.put(req, res.clone()); return res; }))));
     return;
   }
   if (url.pathname.startsWith('/print/')) return;

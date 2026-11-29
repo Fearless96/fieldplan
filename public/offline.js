@@ -26,6 +26,17 @@ async function prefetchForOffline() {
       if (w?.object_id && can('m.history')) await api.get(`/api/objects/${w.object_id}/history`).catch(() => {});
     }
   } catch {}
+  await prefetchManuals();
+}
+// Manuals are always available to mechanics — also without connection: all articles and their PDF/photo attachments are stored on the phone
+async function prefetchManuals() {
+  try {
+    const list = await api.get('/api/manuals');
+    for (const a of list) {
+      const art = await api.get('/api/manuals/' + a.id).catch(() => null);
+      for (const f of art?.attachments || []) if (/^(image\/|application\/pdf)/.test(f.mime || '') && f.size < 30 * 1024 * 1024) await fetch('/files/' + f.id).catch(() => {});
+    }
+  } catch {}
 }
 setTimeout(prefetchForOffline, 4000);
 setInterval(prefetchForOffline, 15 * 60e3);

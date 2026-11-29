@@ -4,7 +4,7 @@ function renderMechanicShell() {
   if ($('#m-body')) { highlightMNav(); return; }
   $('#app').innerHTML = `<div class="m-shell"><div class="m-top"><a class="back hidden" id="mBack" href="#/m/agenda">‹</a><h1 id="mTitle">FieldPlan</h1>${ME.role !== 'mechanic' ? '<a class="btn sm" href="#/dashboard">Office</a>' : ''}${avatar(ME.name, ME.color)}</div>
     <div id="m-body"></div>
-    <nav class="m-nav"><a href="#/m/agenda"><span class="i">📅</span>Agenda</a><a href="#/m/orders"><span class="i">🛠</span>Work orders</a><a href="#/m/messages"><span class="i">💬</span>Messages</a><a href="#/m/manuals"><span class="i">📖</span>Manuals</a><a href="#/m/profile"><span class="i">👤</span>Me</a></nav></div>`;
+    <nav class="m-nav"><a href="#/m/agenda"><span class="i">📅</span>Agenda</a><a href="#/m/orders"><span class="i">🛠</span>Work orders</a><a href="#/m/messages" data-perm="chat"><span class="i">💬</span>Messages</a><a href="#/m/manuals"><span class="i">📖</span>Manuals</a><a href="#/m/profile"><span class="i">👤</span>Me</a></nav></div>`;
   highlightMNav();
 }
 function highlightMNav() { $$('.m-nav a').forEach((a) => a.classList.toggle('active', location.hash.startsWith(a.getAttribute('href')))); }

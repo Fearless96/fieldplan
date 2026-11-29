@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2
+- Manuals are always available to every mechanic, whatever their permissions — also without connection: all manuals and their PDF attachments are stored on the phone, and searching works offline
+- The "No connection" bar no longer covers the top of the mechanic app
+- The Messages tab is hidden for mechanics whose messaging is switched off
+
 ## 1.3.1
 - Fixed: the update check could show "error 404" — releases are now only published once all update files are present
 - When no newer version exists yet, the update check simply reports that you have the latest version

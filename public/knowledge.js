@@ -46,7 +46,12 @@ function articleEditor(a, after) {
 }
 async function manualsView(container, { id, base, mobile }) {
   const q = container.dataset.q || '';
-  const list = await api.get('/api/manuals?q=' + encodeURIComponent(q));
+  // without connection: search in the manuals stored on the device
+  const list = await api.get('/api/manuals?q=' + encodeURIComponent(q)).catch(async () => {
+    const all = await api.get('/api/manuals').catch(() => []);
+    const f = q.toLowerCase();
+    return all.filter((a) => !f || `${a.title} ${a.category || ''}`.toLowerCase().includes(f));
+  });
   const art = id ? await api.get('/api/manuals/' + id).catch(() => null) : null;
   const groups = {};
   for (const a of list) (groups[a.category || 'General'] ||= []).push(a);
