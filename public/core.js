@@ -92,7 +92,7 @@ const fmt = {
   date: (s) => { if (!s) return ''; const d = new Date(s.length <= 10 ? s + 'T00:00' : s.replace(' ', 'T')); return isNaN(d) ? s : d.toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric' }); },
   dt: (s) => { if (!s) return ''; const d = new Date(s.replace(' ', 'T')); return isNaN(d) ? s : d.toLocaleDateString('nl-NL') + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); },
   time: (s) => (s ? s.slice(11, 16) : ''),
-  dayName: (d) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
+  dayName: (d) => d.toLocaleDateString(typeof uiLocale === 'function' ? uiLocale() : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
   size: (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB')
 };
 const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -184,12 +184,13 @@ function renderLogin(message = '') {
     <label class="f"><span>Username</span><input name="username" autocomplete="username" autocapitalize="none" required></label>
     <label class="f"><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
     <button class="btn primary lg" style="width:100%;justify-content:center">Log in</button>
+    <div style="text-align:right;margin-top:10px">${langSelect()}</div>
     <p class="small muted hidden" id="demoHint" style="margin-top:16px">Demo accounts: <b>admin</b>/admin123 · <b>planner</b>/planner123 · <b>boekhouding</b>/admin123 · mechanics <b>jan</b>, <b>piet</b>, <b>sanne</b>/monteur123</p>
   </form></div>`;
-  fetch('/api/version').then((r) => r.json()).then((v) => { if (v.demo) $('#demoHint')?.classList.remove('hidden'); }).catch(() => {});
+  fetch('/api/version').then((r) => r.json()).then((v) => { if (v.demo) $('#demoHint')?.classList.remove('hidden'); if (v.language) adoptLang(v.language); }).catch(() => {});
   $('#lf').onsubmit = async (e) => {
     e.preventDefault();
-    try { await api('POST', '/api/login', readForm(e.target), { noRedirect: true }); ME = await api.get('/api/me'); adoptUserTheme(); SETTINGS = await api.get('/api/settings'); location.hash = ''; router(); if (ME.must_change_password) forcePasswordChange(); } catch (err) { fail(err); }
+    try { await api('POST', '/api/login', readForm(e.target), { noRedirect: true }); ME = await api.get('/api/me'); adoptUserTheme(); SETTINGS = await api.get('/api/settings'); adoptLang(); location.hash = ''; router(); if (ME.must_change_password) forcePasswordChange(); } catch (err) { fail(err); }
   };
 }
 async function logout() { await api.post('/api/logout').catch(() => {}); ME = null; renderLogin(); }
@@ -213,7 +214,7 @@ function renderShell() {
   $('#app').innerHTML = `<div class="shell">
     <header class="topbar"><button class="menu-btn" id="menuBtn">☰</button><div class="brand"><img src="/icon.svg" alt="">FieldPlan</div>
       <div class="search"><input id="gsearch" placeholder="Search customers, objects, work orders, quotations, invoices…" autocomplete="off"><div class="results hidden" id="gresults"></div></div>
-      <div class="user">${themeSelect('topbar-theme')}<span>${esc(ME.name)} <span class="muted" style="color:#9fb3c8">(${esc(ME.role)})</span></span>${avatar(ME.name, ME.color)}<button class="btn sm" id="logoutBtn">Log out</button></div></header>
+      <div class="user">${langSelect('topbar-theme')}${themeSelect('topbar-theme')}<span>${esc(ME.name)} <span class="muted" style="color:#9fb3c8">(${esc(ME.role)})</span></span>${avatar(ME.name, ME.color)}<button class="btn sm" id="logoutBtn">Log out</button></div></header>
     <nav class="sidebar" id="sidebar">${NAV.filter((n) => (!n.roles || n.roles.includes(ME.role)) && (!n.perm || can(...n.perm))).filter((n, i, arr) => !n.sec || (arr[i + 1] && !arr[i + 1].sec)).map((n) => (n.sec ? `<div class="sec">${esc(n.sec)}</div>` : `<a href="${n.href}"><span class="ico">${n.ico}</span>${esc(n.label)}</a>`)).join('')}</nav>
     <main class="main" id="main"></main></div>`;
   $('#logoutBtn').onclick = logout;
@@ -362,5 +363,5 @@ new MutationObserver(() => { if (ME) applyPerms(); }).observe(document.documentE
 
 // ---------- boot ----------
 (async function boot() {
-  try { ME = await api('GET', '/api/me', undefined, { noRedirect: true }); adoptUserTheme(); SETTINGS = await api.get('/api/settings'); router(); if (ME.must_change_password) forcePasswordChange(); } catch { renderLogin(); }
+  try { ME = await api('GET', '/api/me', undefined, { noRedirect: true }); adoptUserTheme(); SETTINGS = await api.get('/api/settings'); adoptLang(); router(); if (ME.must_change_password) forcePasswordChange(); } catch { renderLogin(); }
 })();

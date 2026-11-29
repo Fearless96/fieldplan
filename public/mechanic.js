@@ -43,7 +43,7 @@ route(/^#\/m\/profile$/, async () => {
   b.innerHTML = `<div class="m-body"><div class="m-card"><div class="flex">${avatar(ME.name, ME.color)}<div><b>${esc(ME.name)}</b><div class="muted">${esc(ME.username)} · ${esc(ROLE_LABEL[ME.role])}</div></div></div></div>
     <div class="m-card"><b>🔐 Signed in until</b><div style="font-size:16px;margin-top:4px">${ME.session_expires ? fmt.dayName(new Date(ME.session_expires)) + ', ' + new Date(ME.session_expires).toTimeString().slice(0, 5) : '—'}</div>
       <div class="small muted">You stay signed in on this device until then. After that you are asked to sign in once again.</div></div>
-    <div class="m-card"><b>Appearance</b><div style="margin-top:6px">${themeSelect()}</div></div>
+    <div class="m-card"><b>Appearance</b><div class="flex" style="margin-top:6px">${langSelect()}${themeSelect()}</div></div>
     <div class="m-card col"><button class="btn primary" onclick="installApp()">📲 Install FieldPlan as app on this phone</button><button class="btn" id="pw">Change password</button><button class="btn danger" id="lo">Log out</button></div>
     <p class="small muted">Tip: add this page to your home screen (browser menu → “Add to Home screen”) to use FieldPlan like an app.</p></div>`;
   $('#pw').onclick = changePassword; $('#lo').onclick = logout;

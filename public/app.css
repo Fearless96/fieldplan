@@ -314,3 +314,11 @@ table.lines-edit tr.textline td { background: var(--panel-2); }
 .pres.on { background: #22b36b; }
 .pres.inline { position: static; display: inline-block; vertical-align: middle; width: 9px; height: 9px; border: 0; margin-right: 2px; }
 .chat-status { padding: 6px 14px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--panel); }
+
+.lang-select { width: auto; }
+.topbar .lang-select { margin-right: 2px; }
+
+.ind-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.ind-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 10px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); cursor: pointer; font: inherit; text-align: center; }
+.ind-card:hover { border-color: var(--accent); } .ind-card.sel { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(47,127,193,.2); background: var(--select); }
+.ind-ico { font-size: 30px; }

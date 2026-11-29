@@ -236,7 +236,7 @@ ipcMain.handle('fp:discover', async () => require('../lib/discovery').discover(1
 ipcMain.handle('fp:test', async (e, url) => { try { const v = await getJson(String(url).replace(/\/+$/, '') + '/api/version', 4000); return v.name === 'FieldPlan' ? { ok: true, version: v.version } : { ok: false, error: 'Not a FieldPlan server' }; } catch (err) { return { ok: false, error: err.message }; } });
 ipcMain.handle('fp:save-setup', async (e, c) => {
   const prevMode = config.mode;
-  Object.assign(config, { mode: c.mode, serverUrl: c.serverUrl || null, dataDir: c.dataDir || null, port: Number(c.port) || 3000, autostart: c.autostart !== false, demo: !!c.demo, initialSettings: c.backupDir ? { backup_extra_dir: c.backupDir } : config.initialSettings });
+  Object.assign(config, { mode: c.mode, serverUrl: c.serverUrl || null, dataDir: c.dataDir || null, port: Number(c.port) || 3000, autostart: c.autostart !== false, demo: !!c.demo, initialSettings: (c.backupDir || c.industry || c.language) ? { ...(config.initialSettings || {}), ...(c.backupDir ? { backup_extra_dir: c.backupDir } : {}), ...(c.industry ? { industry: c.industry } : {}), ...(c.language ? { language: c.language } : {}) } : config.initialSettings });
   saveConfig();
   if (process.platform === 'win32' || process.platform === 'darwin') app.setLoginItemSettings({ openAtLogin: config.mode === 'server' && config.autostart, args: ['--hidden'] });
   if (prevMode) { quitting = true; await stopServer(); app.relaunch(); app.exit(0); return true; }

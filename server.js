@@ -159,7 +159,7 @@ app.post('/api/logout', wrap((req, res) => {
   res.json({ ok: true });
 }));
 
-app.get('/api/version', (req, res) => res.json({ name: 'FieldPlan', demo: getSettings().demo_mode === '1', version: process.env.FIELDPLAN_VERSION || require('./package.json').version, update_source: getSettings().update_source || (require('./package.json').fieldplan || {}).updateSource || '' }));
+app.get('/api/version', (req, res) => res.json({ name: 'FieldPlan', demo: getSettings().demo_mode === '1', language: getSettings().language || null, version: process.env.FIELDPLAN_VERSION || require('./package.json').version, update_source: getSettings().update_source || (require('./package.json').fieldplan || {}).updateSource || '' }));
 app.use(['/api', '/files', '/print'], auth);
 app.use('/api', (req, res, next) => {
   if (!req.user.must_change_password || ['/me', '/me/password', '/me/prefs', '/logout', '/settings', '/version'].includes(req.path)) return next();
@@ -170,6 +170,7 @@ app.get('/api/me', (req, res) => { const { prefs_json, ...u } = req.user; let pr
 app.put('/api/me/prefs', wrap((req, res) => {
   let prefs = {}; try { prefs = JSON.parse(get('SELECT prefs_json FROM users WHERE id=?', req.user.id)?.prefs_json || '{}'); } catch {}
   if (['light', 'dark', 'system'].includes(req.body.theme)) prefs.theme = req.body.theme;
+  if (['nl', 'en', 'es', 'de', 'pl', 'fr'].includes(req.body.lang)) prefs.lang = req.body.lang;
   run('UPDATE users SET prefs_json=? WHERE id=?', JSON.stringify(prefs), req.user.id);
   res.json({ ok: true, prefs });
 }));
@@ -926,6 +927,7 @@ const ctx = { db, all, get, run, insert, update, pick, wrap, need, can, role, is
 require('./lib/routes-extra')(app, ctx);
 require('./lib/routes-v12')(app, ctx);
 require('./lib/chat')(app, ctx);
+require('./lib/setup').register(app, ctx);
 require('./lib/backup').register(app, ctx);
 require('./lib/remote').register(app, ctx);
 

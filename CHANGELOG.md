@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+- First-time setup: on the main computer you choose once what kind of company you have — Landscaping, Installer, IT, Sunblind control (relay boxes and motor controllers) or Other. FieldPlan then fills in suitable work order types, object types, item categories, a starter item list and data sheets; everything stays editable
+- Sunblind control: starter list with the most common components of Somfy, WAREMA (incl. Optisol / WMS), Tedsen, Vestamatic, Halenco, Zisco and Defa Controls, plus a "Motor controller / relay box installation" data sheet. Prices start at 0 — fill in your own purchase and sales prices
+- Languages: Dutch, English, Spanish, German, Polish and French. The company language (Settings → Company) is used for printed quotations, invoices, work orders and data sheets and as default for everybody; every user can choose their own language at the top of the screen or on the "Me" page in the mechanic app
+- Existing installations: the administrator is asked once for the type of company after updating; existing data is never changed, only items that don't exist yet are added
+
 ## 1.3.3
 - Messages: see who is online (green dot) or when someone was last seen ("Last seen today at 14:05"); in group chats you see who is online right now
 - Free remote access for mechanics: permanent https address via Tailscale Funnel — no domain, no subscription, no router settings; mechanics need nothing extra

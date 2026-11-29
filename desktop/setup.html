@@ -23,19 +23,33 @@
   .srv { padding: 10px 12px; border: 1px solid #dbe2ea; border-radius: 6px; margin-bottom: 6px; cursor: pointer; display: flex; justify-content: space-between; }
   .srv:hover, .srv.sel { background: #eaf3fc; border-color: #2f7fc1; }
   .hint { font-size: 12px; color: #6b7a8a; } .ok { color: #2e8b57; } .bad { color: #c8423b; }
+  .ind { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 8px; } .ind label { display: flex; gap: 8px; align-items: center; margin: 0; padding: 8px 10px; border: 1px solid #dbe2ea; border-radius: 6px; cursor: pointer; font-size: 13px; } .ind label:has(input:checked) { border-color: #2f7fc1; background: #eaf3fc; }
   .hidden { display: none; } .warn { background: #fff7d6; border: 1px solid #e9cf6b; padding: 8px 10px; border-radius: 6px; font-size: 13px; }
 </style>
 </head>
 <body>
-<header><img src="../public/icon.svg" width="34" alt=""><h1>Welcome to FieldPlan</h1></header>
+<header><img src="../public/icon.svg" width="34" alt=""><h1 data-t="welcome">Welcome to FieldPlan</h1><span style="flex:1"></span>
+  <select id="uiLang" style="width:auto;padding:5px 8px;border-radius:5px"><option value="nl">Nederlands</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pl">Polski</option><option value="fr">Français</option></select></header>
 <main>
-  <p>How is this computer used?</p>
+  <p data-t="how">How is this computer used?</p>
   <div class="choice">
     <div class="card" data-mode="server"><h2>🖥 Main computer</h2><p>The office computer where all data is stored. Other computers and the mechanics' phones connect to this one. Install FieldPlan like this on <b>one</b> computer that is usually switched on.</p></div>
     <div class="card" data-mode="workstation"><h2>💻 Workstation</h2><p>An extra office computer (planning, administration, …). Connects to the main computer on the office network. Data is not stored here.</p></div>
   </div>
 
   <div id="server" class="hidden">
+    <div class="panel">
+      <b data-t="kind">What kind of company do you have?</b>
+      <div class="hint" data-t="kindHint">FieldPlan fills in suitable work order types, item lists and data sheets. This choice is made only once; everything stays editable.</div>
+      <div class="ind" id="industry">
+        <label><input type="radio" name="ind" value="landscaping"> 🌳 <span data-t="i_landscaping">Landscaping / gardening</span></label>
+        <label><input type="radio" name="ind" value="installer"> 🔧 <span data-t="i_installer">Installer (heating, plumbing, electrical)</span></label>
+        <label><input type="radio" name="ind" value="it"> 💻 <span data-t="i_it">IT services</span></label>
+        <label><input type="radio" name="ind" value="sunblind"> 🪟 <span data-t="i_sunblind">Sunblind control (relay boxes, motor controllers)</span></label>
+        <label><input type="radio" name="ind" value="other"> ⚙️ <span data-t="i_other">Other</span></label>
+      </div>
+      <label style="margin-top:10px"><span data-t="lang">Language of the company (documents, default for users)</span><select id="compLang" style="width:auto;padding:7px 10px"><option value="nl">Nederlands</option><option value="en">English</option><option value="es">Español</option><option value="de">Deutsch</option><option value="pl">Polski</option><option value="fr">Français</option></select></label>
+    </div>
     <div class="panel">
       <label><span>Data folder (database, attachments, backups)</span><div class="row"><input type="text" id="dataDir"><button id="pickData">Browse…</button></div>
         <div class="hint">Already used FieldPlan.exe before? Choose its <b>data</b> folder to keep all your data.</div></label>
@@ -63,6 +77,23 @@
   const D = window.fieldplanDesktop;
   const $ = (s) => document.querySelector(s);
   let mode = null;
+  // translations of the company part of this setup screen
+  const TX = {
+    nl: { welcome: 'Welkom bij FieldPlan', how: 'Hoe wordt deze computer gebruikt?', kind: 'Wat voor bedrijf heeft u?', kindHint: 'FieldPlan vult passende werkbontypes, artikellijsten en datasheets in. Deze keuze maakt u maar één keer; alles blijft aanpasbaar.', i_landscaping: 'Hoveniersbedrijf', i_installer: 'Installateur (verwarming, sanitair, elektra)', i_it: 'IT-dienstverlening', i_sunblind: 'Zonweringsbesturing (relaiskasten, motorsturingen)', i_other: 'Anders', lang: 'Taal van het bedrijf (documenten, standaard voor gebruikers)', chooseKind: 'Kies eerst wat voor bedrijf u heeft.' },
+    es: { welcome: 'Bienvenido a FieldPlan', how: '¿Cómo se usa este ordenador?', kind: '¿Qué tipo de empresa tiene?', kindHint: 'FieldPlan rellena tipos de orden de trabajo, listas de artículos y hojas de datos adecuados. Esta elección se hace una sola vez; todo sigue siendo editable.', i_landscaping: 'Jardinería / paisajismo', i_installer: 'Instalador (calefacción, fontanería, electricidad)', i_it: 'Servicios informáticos', i_sunblind: 'Control de toldos (cajas de relés, controladores de motor)', i_other: 'Otro', lang: 'Idioma de la empresa (documentos, predeterminado para usuarios)', chooseKind: 'Elija primero el tipo de empresa.' },
+    de: { welcome: 'Willkommen bei FieldPlan', how: 'Wie wird dieser Computer verwendet?', kind: 'Was für ein Unternehmen haben Sie?', kindHint: 'FieldPlan legt passende Auftragsarten, Artikellisten und Datenblätter an. Diese Auswahl treffen Sie nur einmal; alles bleibt änderbar.', i_landscaping: 'Garten- und Landschaftsbau', i_installer: 'Installateur (Heizung, Sanitär, Elektro)', i_it: 'IT-Dienstleistungen', i_sunblind: 'Sonnenschutzsteuerung (Relaisboxen, Motorsteuerungen)', i_other: 'Sonstiges', lang: 'Sprache des Unternehmens (Dokumente, Standard für Benutzer)', chooseKind: 'Wählen Sie zuerst die Art des Unternehmens.' },
+    pl: { welcome: 'Witamy w FieldPlan', how: 'Jak jest używany ten komputer?', kind: 'Jaki rodzaj firmy Pan/Pani prowadzi?', kindHint: 'FieldPlan uzupełnia odpowiednie typy zleceń, listy artykułów i karty danych. Ten wybór dokonuje się tylko raz; wszystko można później zmienić.', i_landscaping: 'Ogrodnictwo / architektura krajobrazu', i_installer: 'Instalator (ogrzewanie, hydraulika, elektryka)', i_it: 'Usługi IT', i_sunblind: 'Sterowanie osłonami (skrzynki przekaźnikowe, sterowniki silników)', i_other: 'Inne', lang: 'Język firmy (dokumenty, domyślny dla użytkowników)', chooseKind: 'Najpierw wybierz rodzaj firmy.' },
+    fr: { welcome: 'Bienvenue dans FieldPlan', how: 'Comment cet ordinateur est-il utilisé ?', kind: 'Quel type d’entreprise avez-vous ?', kindHint: 'FieldPlan remplit des types de bons d’intervention, des listes d’articles et des fiches techniques adaptés. Ce choix se fait une seule fois ; tout reste modifiable.', i_landscaping: 'Paysagiste / jardinage', i_installer: 'Installateur (chauffage, plomberie, électricité)', i_it: 'Services informatiques', i_sunblind: 'Commande de protections solaires (boîtiers relais, commandes moteur)', i_other: 'Autre', lang: 'Langue de l’entreprise (documents, par défaut pour les utilisateurs)', chooseKind: 'Choisissez d’abord le type d’entreprise.' },
+  };
+  const EN = {}; document.querySelectorAll('[data-t]').forEach((e) => (EN[e.dataset.t] = e.textContent));
+  EN.chooseKind = 'Choose what kind of company you have first.';
+  let uiLang = 'en';
+  const T = (k) => (TX[uiLang] && TX[uiLang][k]) || EN[k] || k;
+  function applyUiLang(l) { uiLang = l; document.querySelectorAll('[data-t]').forEach((e) => (e.textContent = T(e.dataset.t))); }
+  const sys = (navigator.language || 'en').slice(0, 2).toLowerCase();
+  const startLang = ['nl', 'en', 'es', 'de', 'pl', 'fr'].includes(sys) ? sys : 'en';
+  $('#uiLang').value = startLang; $('#compLang').value = startLang; applyUiLang(startLang);
+  $('#uiLang').onchange = (e) => { applyUiLang(e.target.value); $('#compLang').value = e.target.value; };
   (async () => {
     const info = await D.info();
     $('#dataDir').value = info.dataDir || info.defaultDataDir;
@@ -96,7 +127,11 @@
   $('#go').onclick = async () => {
     $('#err').classList.add('hidden');
     const cfg = { mode };
-    if (mode === 'server') { Object.assign(cfg, { dataDir: $('#dataDir').value.trim(), backupDir: $('#backupDir').value.trim(), port: Number($('#port').value) || 3000, autostart: $('#autostart').checked, demo: $('#demo').checked }); }
+    if (mode === 'server') {
+      const ind = document.querySelector('input[name="ind"]:checked');
+      if (!ind) { $('#err').textContent = T('chooseKind'); $('#err').classList.remove('hidden'); return; }
+      Object.assign(cfg, { dataDir: $('#dataDir').value.trim(), backupDir: $('#backupDir').value.trim(), port: Number($('#port').value) || 3000, autostart: $('#autostart').checked, demo: $('#demo').checked, industry: ind.value, language: $('#compLang').value });
+    }
     else {
       cfg.serverUrl = normUrl($('#url').value);
       const r = await D.testServer(cfg.serverUrl);

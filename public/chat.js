@@ -163,7 +163,7 @@ async function chatView(el, convId, { onTitle } = {}) {
     let lastDay = '';
     const lastMine = [...messages].reverse().find((m) => m.user_id === ME.id && !m.deleted);
     list.innerHTML = messages.map((m, i) => {
-      const day = new Date(m.created_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+      const day = new Date(m.created_at.replace(' ', 'T') + 'Z').toLocaleDateString(uiLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
       const sep = day !== lastDay ? `<div class="chat-day">${esc(day)}</div>` : ''; lastDay = day;
       const mine = m.user_id === ME.id, prev = messages[i - 1];
       const showName = !mine && conv.kind !== 'direct' && (!prev || prev.user_id !== m.user_id || sep);

@@ -10,6 +10,7 @@ for installation and sunblind companies. FieldPlan is a **Windows app**. Mechani
 You need **one main computer** and any number of **workstations**.
 
 1. **Main computer** (an office PC that is usually on): run `FieldPlan-Setup-x.y.z.exe` and choose **Main computer**.
+   - Choose **what kind of company** you have (Landscaping, Installer, IT, Sunblind control or Other) and the **company language**. This is asked only once and fills in suitable work order types, items and data sheets.
    - Choose a **second backup location** (USB disk, NAS or OneDrive/Dropbox folder). Backups are also copied there automatically.
    - FieldPlan starts with Windows and keeps running in the system tray (next to the clock), also when its window is closed.
 2. **Other office computers**: run the same installer and choose **Workstation**. FieldPlan finds the main computer on the network by itself.
@@ -55,6 +56,8 @@ Publishing an update is one command (see **RELEASING.md**). Every FieldPlan app 
 | Password vault | Encrypted (AES-256) codes and passwords, linked to customers or locations, optionally shared with the mechanics who have a job there. Every view is logged. |
 | Messages | Chat person to person, in groups, in the "Everyone" channel and per work order. Live delivery with notifications and unread counters; photos and files, replies, read receipts. |
 | Light / dark | Light, Dark or Automatic (follows Windows or the phone), remembered per user. |
+| Company type | Chosen once at the first setup: Landscaping, Installer, IT, Sunblind control (starter items from Somfy, WAREMA/Optisol, Tedsen, Vestamatic, Halenco, Zisco and Defa Controls, relay box / motor controller data sheet) or Other. |
+| Languages | Dutch, English, Spanish, German, Polish and French. Company language for printed documents and as default; every user can pick their own. Your own items, forms and texts stay in the language you typed them in. |
 | Clear errors | Problems point at the field that needs attention, never a technical database message. |
 
 ## For developers

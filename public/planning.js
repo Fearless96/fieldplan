@@ -77,7 +77,7 @@ route(/^#\/planning(?:\?(.*))?$/, async (query) => {
   const drawWeek = (s) => {
     const days = Array.from({ length: planState.weekend ? 7 : 5 }, (_, i) => addDays(s, i));
     const t = todayIso();
-    $('#board').innerHTML = `<table><thead><tr><th style="width:150px">Mechanic</th>${days.map((d) => `<th class="${isoDate(d) === t ? 'today' : ''}">${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}</th>`).join('')}</tr></thead><tbody>
+    $('#board').innerHTML = `<table><thead><tr><th style="width:150px">Mechanic</th>${days.map((d) => `<th class="${isoDate(d) === t ? 'today' : ''}">${d.toLocaleDateString(uiLocale(), { weekday: 'short', day: 'numeric', month: 'short' })}</th>`).join('')}</tr></thead><tbody>
       ${mechs.map((m) => `<tr><td class="mech">${avatar(m.name, m.color)} ${esc(m.name)}<div class="small muted" style="font-weight:400;margin-top:4px">${fmt.num(hoursFor(m.id))} h planned</div></td>${days.map((d) => {
         const ds = isoDate(d);
         const list = appts.filter((a) => a.user_id === m.id && a.start.slice(0, 10) <= ds && a.end.slice(0, 10) >= ds);

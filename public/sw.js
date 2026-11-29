@@ -1,6 +1,6 @@
 /* FieldPlan service worker: app works as an installed phone app and the agenda/work orders stay readable without connection */
-const VERSION = 'fp-v7';
-const SHELL = ['/', '/index.html', '/app.css', '/core.js', '/office.js', '/workorders.js', '/planning.js', '/docs.js', '/mechanic.js', '/extra.js', '/offline.js', '/desktop.js', '/knowledge.js', '/chat.js', '/icon.svg', '/icon-192.png', '/manifest.json'];
+const VERSION = 'fp-v9';
+const SHELL = ['/', '/index.html', '/app.css', '/core.js', '/i18n.js', '/i18n-d1.js', '/i18n-d2.js', '/i18n-d3.js', '/office.js', '/workorders.js', '/planning.js', '/docs.js', '/mechanic.js', '/extra.js', '/offline.js', '/desktop.js', '/knowledge.js', '/chat.js', '/setup-ui.js', '/icon.svg', '/icon-192.png', '/manifest.json'];
 const API_CACHE = 'fp-api';
 const CACHEABLE_API = [/^\/api\/me$/, /^\/api\/settings$/, /^\/api\/appointments/, /^\/api\/workorders(\/\d+)?(\?.*)?$/, /^\/api\/measurement-forms/, /^\/api\/objects\/\d+\/(history|measurements)$/, /^\/api\/items/, /^\/api\/mechanics$/, /^\/api\/manuals/];
 
