@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+- Manuals in folders: make folders and subfolders (for example per brand, then per type of system: motors, remotes, sensors…), move manuals between folders, rename / move / delete folders (deleting a folder never deletes manuals; they move one level up). Existing categories became folders automatically. Search still looks through all folders and shows where each manual is. Also in the mechanic app, also offline
+- Manufacturer manuals: a "Manufacturers" folder with links to the official manuals published by Somfy (Oximo io motors, Telis / Situo / Smoove / Centralis remotes, receivers, Eolis sensors, TaHoma compatibility, download centres), Vestamatic (motors, Touch Control, UNI, Vesta Building Controller, interfaces, WIFI Centre) and WAREMA (download centre, WMS radio support, KNX manual), and the one Tedsen manual found online. For Halenco, Zisco, Defa Controls and Optisol no manuals are published online; their folders are ready for the PDFs from your supplier. Added automatically for sunblind companies, otherwise with the "Manufacturer manuals" button
+- "Save offline copy": the main computer downloads the manufacturer PDF and keeps it with the manual, so mechanics can read it without internet. Also for a whole folder at once
+
 ## 1.7.0
 - Email: "Sign in to email" now opens a sign-in popup inside FieldPlan instead of another page. Enter your email address and password; FieldPlan finds the mail servers itself (known providers, the mail servers of your domain such as Google Workspace or Microsoft 365, the public provider database, or a best guess), tests the connection and links the mailbox. Server details stay available under "Advanced". Sending an email without a linked mailbox opens the same popup
 - Several email addresses per user: sign in with as many mailboxes as you like (e.g. personal, sales@, service@). One is the default (★); when sending you choose the From address. Replies to all of them are recognised. Manage them under My account or the Email page (webmail link, make default, settings, sign out)

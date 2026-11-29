@@ -946,6 +946,7 @@ const ctx = { db, all, get, run, insert, update, pick, wrap, need, can, role, is
   hooks, FieldError, render, emailMeta, auth, pdfBridge, loadWorkorder: (id, user) => loadWorkorder(id, user), loadDoc: (t, id) => loadDoc(t, id), TOTAL_SQL };
 require('./lib/routes-extra')(app, ctx);
 require('./lib/routes-v12')(app, ctx);
+require('./lib/manual-folders').register(app, ctx);
 require('./lib/chat')(app, ctx);
 require('./lib/setup').register(app, ctx);
 require('./lib/backup').register(app, ctx);

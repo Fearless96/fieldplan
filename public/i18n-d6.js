@@ -4,6 +4,39 @@ I18N_ADD(`
 Sign in — company email account|Inloggen — e-mailaccount van het bedrijf|Iniciar sesión — cuenta de la empresa|Anmelden — Firmen-E-Mail-Konto|Zaloguj — firmowe konto e-mail|Connexion — compte e-mail de l'entreprise
 Searching the mail servers and testing the connection…|Mailservers zoeken en verbinding testen…|Buscando los servidores y probando la conexión…|Mailserver werden gesucht und die Verbindung getestet…|Wyszukiwanie serwerów i testowanie połączenia…|Recherche des serveurs et test de la connexion…
 Sign in failed|Inloggen mislukt|Error al iniciar sesión|Anmeldung fehlgeschlagen|Logowanie nieudane|Échec de la connexion
+Folder|Map|Carpeta|Ordner|Folder|Dossier
+New folder|Nieuwe map|Nueva carpeta|Neuer Ordner|Nowy folder|Nouveau dossier
+Folder actions|Map-acties|Acciones de carpeta|Ordneraktionen|Akcje folderu|Actions du dossier
+— no folder —|— geen map —|— sin carpeta —|— kein Ordner —|— bez folderu —|— aucun dossier —
+— top level —|— hoogste niveau —|— nivel superior —|— oberste Ebene —|— najwyższy poziom —|— niveau supérieur —
+Inside folder|In map|Dentro de la carpeta|Im Ordner|W folderze|Dans le dossier
+Delete folder|Map verwijderen|Eliminar carpeta|Ordner löschen|Usuń folder|Supprimer le dossier
+Manufacturer manuals|Handleidingen fabrikanten|Manuales de fabricantes|Herstelleranleitungen|Instrukcje producentów|Manuels des fabricants
+Not in a folder|Niet in een map|Sin carpeta|Nicht in einem Ordner|Poza folderem|Hors dossier
+No manuals yet|Nog geen handleidingen|Aún no hay manuales|Noch keine Anleitungen|Brak instrukcji|Aucun manuel
+empty|leeg|vacía|leer|pusty|vide
+Move|Verplaatsen|Mover|Verschieben|Przenieś|Déplacer
+Move to folder|Naar map verplaatsen|Mover a carpeta|In Ordner verschieben|Przenieś do folderu|Déplacer vers un dossier
+Moved|Verplaatst|Movido|Verschoben|Przeniesiono|Déplacé
+Open manufacturer manual (PDF)|Handleiding fabrikant openen (PDF)|Abrir manual del fabricante (PDF)|Herstelleranleitung öffnen (PDF)|Otwórz instrukcję producenta (PDF)|Ouvrir le manuel du fabricant (PDF)
+Open manufacturer page|Pagina fabrikant openen|Abrir página del fabricante|Herstellerseite öffnen|Otwórz stronę producenta|Ouvrir la page du fabricant
+Save offline copy|Offline kopie opslaan|Guardar copia sin conexión|Offline-Kopie speichern|Zapisz kopię offline|Enregistrer une copie hors ligne
+offline copy saved|offline kopie opgeslagen|copia sin conexión guardada|Offline-Kopie gespeichert|kopia offline zapisana|copie hors ligne enregistrée
+Offline copy saved|Offline kopie opgeslagen|Copia sin conexión guardada|Offline-Kopie gespeichert|Kopia offline zapisana|Copie hors ligne enregistrée
+Downloading…|Downloaden…|Descargando…|Wird heruntergeladen…|Pobieranie…|Téléchargement…
+New manual here|Nieuwe handleiding hier|Nuevo manual aquí|Neue Anleitung hier|Nowa instrukcja tutaj|Nouveau manuel ici
+Subfolder|Submap|Subcarpeta|Unterordner|Podfolder|Sous-dossier
+Rename / move|Hernoemen / verplaatsen|Renombrar / mover|Umbenennen / verschieben|Zmień nazwę / przenieś|Renommer / déplacer
+Save offline copies of all PDFs|Offline kopieën van alle PDF's opslaan|Guardar copias sin conexión de todos los PDF|Offline-Kopien aller PDFs speichern|Zapisz kopie offline wszystkich PDF|Enregistrer des copies hors ligne de tous les PDF
+saved|opgeslagen|guardados|gespeichert|zapisano|enregistrés
+already saved|al opgeslagen|ya guardados|bereits gespeichert|już zapisane|déjà enregistrés
+manuals added|handleidingen toegevoegd|manuales añadidos|Anleitungen hinzugefügt|dodano instrukcji|manuels ajoutés
+Link to the manufacturer manual (optional)|Link naar de handleiding van de fabrikant (optioneel)|Enlace al manual del fabricante (opcional)|Link zur Herstelleranleitung (optional)|Link do instrukcji producenta (opcjonalnie)|Lien vers le manuel du fabricant (facultatif)
+updated|bijgewerkt|actualizado|aktualisiert|zaktualizowano|mis à jour
+Add|Toevoegen|Añadir|Hinzufügen|Dodaj|Ajouter
+Give the folder a name|Geef de map een naam|Ponle un nombre a la carpeta|Geben Sie dem Ordner einen Namen|Nadaj nazwę folderowi|Donnez un nom au dossier
+There is already a folder with this name here|Hier is al een map met deze naam|Ya existe una carpeta con este nombre aquí|Hier gibt es bereits einen Ordner mit diesem Namen|Tu jest już folder o tej nazwie|Il existe déjà un dossier de ce nom ici
+A folder cannot be moved into itself or one of its subfolders|Een map kan niet in zichzelf of een eigen submap worden geplaatst|Una carpeta no puede moverse dentro de sí misma|Ein Ordner kann nicht in sich selbst verschoben werden|Folderu nie można przenieść do niego samego|Un dossier ne peut pas être déplacé dans lui-même
 Sign in|Inloggen|Iniciar sesión|Anmelden|Zaloguj|Se connecter
 Signed in|Ingelogd|Sesión iniciada|Angemeldet|Zalogowano|Connecté
 Signed out|Afgemeld|Sesión cerrada|Abgemeldet|Wylogowano|Déconnecté

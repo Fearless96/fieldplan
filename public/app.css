@@ -370,3 +370,8 @@ tr.row-low td { background: rgba(217,138,28,.07); }
 /* ---- v1.7: several email addresses ---- */
 .mail-addrs { display: flex; flex-direction: column; gap: 8px; }
 .mail-addr { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); flex-wrap: wrap; }
+
+/* ---- v1.8: manual folders ---- */
+.man-fhead { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; cursor: pointer; user-select: none; }
+.man-fhead:hover { background: var(--hover); } .man-tw { width: 12px; color: var(--muted); font-size: 11px; }
+.man-fact { padding: 1px 7px; } .man-fbody .man-item { display: block; }

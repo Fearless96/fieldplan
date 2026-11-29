@@ -31,6 +31,7 @@ async function prefetchForOffline() {
 // Manuals are always available to mechanics — also without connection: all articles and their PDF/photo attachments are stored on the phone
 async function prefetchManuals() {
   try {
+    await api.get('/api/manual-folders').catch(() => []);
     const list = await api.get('/api/manuals');
     for (const a of list) {
       const art = await api.get('/api/manuals/' + a.id).catch(() => null);
