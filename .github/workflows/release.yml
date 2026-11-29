@@ -1,17 +1,49 @@
-# Builds the Windows installer and publishes it as a GitHub release whenever a version tag (v1.2.0, v1.2.1, …) is pushed.
+# Builds the Windows installer and publishes it as a GitHub release — fully automatic:
+# every push to main checks whether the version in package.json has been released yet; if not, it is built and published.
+# (A version tag v1.2.3 or the "Run workflow" button work too.)
 # Every installed FieldPlan app checks these releases and offers the update to its users.
 name: Build & publish FieldPlan
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.c.outputs.publish }}
+      version: ${{ steps.c.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is this version already released?
+        id: c
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$v" ]]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $v"; exit 1
+          fi
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "v$v is already released — nothing to do"; echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "v$v is new — building and publishing"; echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
   windows-installer:
+    needs: check
+    if: needs.check.outputs.publish == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,13 +55,6 @@ jobs:
 
       - name: Install
         run: npm ci
-
-      - name: Check that the tag matches the version in package.json
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: |
-          v="v$(node -p "require('./package.json').version")"
-          if [ "$v" != "$GITHUB_REF_NAME" ]; then echo "Tag $GITHUB_REF_NAME does not match package.json version $v"; exit 1; fi
 
       - name: Build installer and publish the update
         run: node scripts/release.js --ci

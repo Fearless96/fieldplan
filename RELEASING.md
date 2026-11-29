@@ -8,16 +8,15 @@ On the main computer, a backup is made automatically before installing. Phones a
 ## Publishing a new version
 
 1. Make your changes and write a short note at the top of `CHANGELOG.md` (users see it in the update message).
-2. Raise the version and push it:
+2. Raise the version number in `package.json` (for example `npm version patch --no-git-tag-version`) and push to `main`:
    ```
-   npm version patch
+   git commit -am "Release 1.3.1"
    ```
    ```
-   git push --follow-tags
+   git push
    ```
-   Use `patch` for fixes (1.2.0 → 1.2.1), `minor` for new features (1.2.0 → 1.3.0) or `major` for big changes.
-3. GitHub builds the Windows installer (about 10 minutes). Follow it under **Actions** on github.com/Fearless96/fieldplan.
-   When it finishes, the release appears under **Releases**, and every FieldPlan app offers the update.
+3. That's all. On every push to `main`, GitHub checks whether that version has been released yet. If not, it builds the Windows installer (about 10 minutes) and publishes it under **Releases**. Every FieldPlan app then offers the update.
+   Pushes that don't change the version number don't publish anything.
 
 The newest installer for new computers is always at https://github.com/Fearless96/fieldplan/releases/latest
 
