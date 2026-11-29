@@ -124,7 +124,15 @@ function mechanicCanSeeObject(user, objectId) {
 // Brute-force protection (important once the system is reachable from the internet):
 // max 8 failed attempts per username / 30 per IP address in 15 minutes
 const loginFails = new Map();
-const clientIp = (req) => String(req.headers['cf-connecting-ip'] || req.socket.remoteAddress || '');
+// Real visitor address. Remote access (Cloudflare / Tailscale) arrives through a local connector on this computer,
+// which passes the visitor's address in a header — only trusted when the request really comes from this computer.
+const clientIp = (req) => {
+  const sock = String(req.socket.remoteAddress || '');
+  const local = /^(::1|127\.|::ffff:127\.)/.test(sock);
+  if (local && req.headers['cf-connecting-ip']) return String(req.headers['cf-connecting-ip']);
+  if (local && req.headers['x-forwarded-for']) return String(req.headers['x-forwarded-for']).split(',')[0].trim();
+  return sock;
+};
 function tooManyFails(keys) { const now = Date.now(); return keys.some(([k, max]) => { const a = (loginFails.get(k) || []).filter((t) => now - t < 15 * 60e3); loginFails.set(k, a); return a.length >= max; }); }
 function addFail(keys) { for (const [k] of keys) loginFails.set(k, [...(loginFails.get(k) || []), Date.now()]); }
 app.post('/api/login', wrap((req, res) => {

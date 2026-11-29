@@ -240,8 +240,18 @@ route(/^#\/remote$/, async () => {
   const r = await api.get('/api/remote');
   // The settings form is drawn once; only the status panel refreshes, so open dropdowns and typed text are never lost.
   el.innerHTML = `<div class="grid2"><div class="panel"><h2>How mechanics reach FieldPlan outside the office</h2>
-    <p class="small">FieldPlan runs on your office computer. To use it on 4G/5G or at a customer's Wi-Fi, FieldPlan opens a secure, encrypted connection to Cloudflare (free). No router or firewall settings needed. The office computer must be on and FieldPlan running.</p>
-    <label class="f"><span>Mode</span><select id="rm"><option value="off" ${r.mode === 'off' ? 'selected' : ''}>Off — only on the office network</option><option value="tunnel" ${r.mode === 'tunnel' ? 'selected' : ''}>Permanent address (recommended)</option><option value="quick" ${r.mode === 'quick' ? 'selected' : ''}>Quick test address (changes on every restart)</option></select></label>
+    <p class="small">FieldPlan runs on your office computer. To use it on 4G/5G or at a customer's Wi-Fi, FieldPlan opens a secure, encrypted connection. No router or firewall settings needed, and nothing to pay. The office computer must be on and FieldPlan running.</p>
+    <label class="f"><span>Mode</span><select id="rm"><option value="off" ${r.mode === 'off' ? 'selected' : ''}>Off — only on the office network</option>
+      <option value="tailscale" ${r.mode === 'tailscale' ? 'selected' : ''}>Free permanent address via Tailscale (recommended — no domain, no costs)</option>
+      <option value="tunnel" ${r.mode === 'tunnel' ? 'selected' : ''}>Permanent address on your own domain via Cloudflare</option>
+      <option value="quick" ${r.mode === 'quick' ? 'selected' : ''}>Quick test address (changes on every restart)</option></select></label>
+    <div id="rts" class="${r.mode === 'tailscale' ? '' : 'hidden'}">
+      <ol class="small" style="padding-left:18px;line-height:1.7">
+        <li>On <b>this</b> computer, install <b>Tailscale</b> (free): <a href="https://tailscale.com/download" target="_blank" rel="noopener">tailscale.com/download</a>.</li>
+        <li>Sign in with a free account (e.g. your Google, Microsoft or GitHub account). The free plan is enough.</li>
+        <li>Press <b>Save & connect</b> below. If Tailscale asks for permission once, a button appears on the right — click it and choose <b>Enable</b>, then press <b>Save & connect</b> again.</li>
+        <li>Done: your fixed address (like <span class="code">https://office-pc.tail1234.ts.net</span>) and a QR code appear on the right.</li></ol>
+      <p class="small muted">Mechanics need <b>nothing</b> extra: no Tailscale app and no account — just the address in their browser.</p></div>
     <div id="rtun" class="${r.mode === 'tunnel' ? '' : 'hidden'}">
       <ol class="small" style="padding-left:18px;line-height:1.6"><li>Create a free account at <b>dash.cloudflare.com</b> and add your domain (or buy one there, ±€10/year).</li><li>Go to <b>Zero Trust → Networks → Tunnels → Create a tunnel</b> (type “Cloudflared”), name it “FieldPlan”.</li>
       <li>Copy the <b>token</b> shown in the install command and paste it below (pasting the whole command is fine too).</li><li>Under <b>Public hostname</b> add e.g. <span class="code">planning.yourcompany.nl</span> → service <span class="code">HTTP</span> → <span class="code">localhost:${location.port || 80}</span>.</li><li>Enter that address below and save.</li></ol>
@@ -255,11 +265,12 @@ route(/^#\/remote$/, async () => {
     box.innerHTML = `<h2>Status</h2><div class="kv"><div>Connection</div><div>${r.mode === 'off' ? 'off' : r.connected ? '<b style="color:var(--ok)">● connected</b>' : r.downloading ? 'downloading connector…' : r.running ? 'connecting…' : '<span style="color:var(--bad)">not connected</span>'}</div>
       <div>Address for mechanics</div><div>${r.active_url ? `<a href="${esc(r.active_url)}" target="_blank"><b>${esc(r.active_url)}</b></a>` : '—'}</div></div>
       ${r.error ? `<div class="hold-banner" style="margin-top:8px">${esc(r.error)}</div>` : ''}
+      ${r.action_url ? `<p><a class="btn primary" href="${esc(r.action_url)}" target="_blank" rel="noopener">${esc(r.action_label || 'Open')} ↗</a></p>` : ''}
       ${r.qr ? `<div class="flex" style="margin-top:12px"><img src="${r.qr}" style="width:180px;background:#fff;padding:6px;border-radius:6px"><div class="small">Mechanics scan this QR code with their phone camera, sign in once and choose <b>“Add to Home screen”</b>. FieldPlan then opens like an app, without the browser bar, and stays signed in for ${esc(SETTINGS.session_days_mechanic)} days.</div></div>` : ''}
       <details style="margin-top:10px" ${openLog ? 'open' : ''}><summary class="small muted">Connection log</summary><pre class="small code" style="white-space:pre-wrap">${esc(r.log.join('\n'))}</pre></details>`;
   };
   drawStatus(r);
-  $('#rm').onchange = () => $('#rtun').classList.toggle('hidden', $('#rm').value !== 'tunnel');
+  $('#rm').onchange = () => { $('#rtun').classList.toggle('hidden', $('#rm').value !== 'tunnel'); $('#rts').classList.toggle('hidden', $('#rm').value !== 'tailscale'); };
   $('#rs').onclick = async () => {
     await api.put('/api/remote', { mode: $('#rm').value, token: $('#rt')?.value || undefined, public_url: $('#ru')?.value });
     if ($('#rt')) $('#rt').value = '';

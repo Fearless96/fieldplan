@@ -8,8 +8,10 @@ function ensureChatStream() {
   if (!ME || !can('chat')) { if (_es) { _es.close(); _es = null; } return; }
   if (_es) return;
   _es = new EventSource('/api/chat/stream');
+  _es.onopen = () => loadPresence(); // (re)connected: get everyone's current status
   _es.onmessage = (ev) => {
     let d; try { d = JSON.parse(ev.data); } catch { return; }
+    if (d.type === 'presence') { _presence[d.user_id] = { online: d.online, last_seen: d.last_seen }; drawPresence(); }
     chatBus.dispatchEvent(new CustomEvent('chat', { detail: d }));
     if (d.type === 'message' && d.message.user_id !== ME.id) {
       const visible = _openConv === d.message.conversation_id && document.visibilityState === 'visible';
@@ -19,6 +21,39 @@ function ensureChatStream() {
   _es.onerror = () => { if (!ME) { _es?.close(); _es = null; } };
 }
 setInterval(ensureChatStream, 2000);
+
+// ---------- online status ----------
+let _presence = {};
+async function loadPresence() { try { _presence = await api.get('/api/chat/presence'); drawPresence(); } catch {} }
+function lastSeenText(s) {
+  if (!s) return 'Offline';
+  const d = new Date(s.replace(' ', 'T') + 'Z'), now = new Date();
+  const mins = Math.round((now - d) / 60000);
+  if (mins < 1) return 'Last seen just now';
+  if (mins < 60) return `Last seen ${mins} min ago`;
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (d.toDateString() === now.toDateString()) return `Last seen today at ${hm}`;
+  if (d.toDateString() === addDays(now, -1).toDateString()) return `Last seen yesterday at ${hm}`;
+  return `Last seen ${d.toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit' })} at ${hm}`;
+}
+const isOnlineUser = (uid) => !!_presence[uid]?.online;
+const presenceText = (uid) => (isOnlineUser(uid) ? 'Online' : lastSeenText(_presence[uid]?.last_seen));
+// small dot on an avatar; updated live everywhere it appears (data-pres = user id)
+const presDot = (uid) => (uid ? `<span class="pres ${isOnlineUser(uid) ? 'on' : ''}" data-pres="${uid}" title="${esc(presenceText(uid))}"></span>` : '');
+function drawPresence() {
+  for (const el of $$('[data-pres]')) { const uid = Number(el.dataset.pres); el.classList.toggle('on', isOnlineUser(uid)); el.title = presenceText(uid); }
+  for (const el of $$('[data-pres-text]')) {
+    const uid = Number(el.dataset.presText);
+    el.innerHTML = isOnlineUser(uid) ? '<span class="pres on inline"></span> Online' : esc(presenceText(uid));
+  }
+  for (const el of $$('[data-pres-group]')) {
+    const ids = el.dataset.presGroup.split(',').filter(Boolean).map(Number), names = JSON.parse(el.dataset.names || '{}');
+    const on = ids.filter(isOnlineUser);
+    el.innerHTML = on.length ? `<span class="pres on inline"></span> ${on.length} online: ${on.map((i) => esc(names[i] || '')).join(', ')}` : 'Nobody else online right now';
+  }
+}
+// keep "last seen 5 min ago" up to date
+setInterval(drawPresence, 60000);
 async function refreshChatBadge() {
   if (!ME || !can('chat')) return;
   try { _chatUnread = (await api.get('/api/chat/unread')).total; } catch { return; }
@@ -59,7 +94,7 @@ logout = async function () { _es?.close(); _es = null; _chatUnread = 0; document
 const convIcon = (c) => (c.everyone ? '📢' : c.kind === 'workorder' ? '🛠' : c.kind === 'group' ? '👥' : '');
 function convListHtml(list, activeId, base) {
   return list.map((c) => `<a class="conv ${c.id === activeId ? 'active' : ''}" href="${base}/${c.id}">
-    ${c.kind === 'direct' ? avatar(c.name, c.color) : `<span class="avatar conv-ico">${convIcon(c)}</span>`}
+    ${c.kind === 'direct' ? `<span class="av-wrap">${avatar(c.name, c.color)}${presDot(c.other_id)}</span>` : `<span class="avatar conv-ico">${convIcon(c)}</span>`}
     <span class="grow" style="min-width:0"><span class="flex"><b class="ell grow">${esc(c.name)}</b><span class="small muted nowrap">${c.last ? chatTime(c.last.created_at) : ''}</span></span>
     <span class="flex"><span class="small muted ell grow">${c.last ? (c.last.user_id === ME.id ? 'You: ' : c.kind === 'direct' ? '' : esc(c.last.user_name.split(' ')[0]) + ': ') + esc(c.last.body || '') : '<i>No messages yet</i>'}</span>${c.unread ? `<span class="unread">${c.unread}</span>` : ''}</span></span></a>`).join('') || '<div class="empty">No conversations yet</div>';
 }
@@ -72,11 +107,11 @@ function chatTime(s) {
   return d.toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit' });
 }
 async function newConversationDialog(base) {
-  const users = await api.get('/api/chat/users');
+  const users = (await api.get('/api/chat/users')).sort((a, b) => isOnlineUser(b.id) - isOnlineUser(a.id) || a.name.localeCompare(b.name));
   const ROLE = { admin: 'Administrator', planner: 'Planner', administration: 'Administration', mechanic: 'Mechanic' };
   modal({ title: 'New conversation', wide: true,
     body: `<div class="tabs" id="nct"><a data-k="direct" class="active">Person to person</a>${can('chat.groups') ? '<a data-k="group">Group chat</a>' : ''}</div>
-      <div id="ncd"><input id="ncq" placeholder="Search colleague…" style="margin-bottom:8px"><div id="ncl" class="nc-list">${users.map((u) => `<a class="conv" data-uid="${u.id}">${avatar(u.name, u.color)}<span><b>${esc(u.name)}</b><div class="small muted">${ROLE[u.role] || u.role}</div></span></a>`).join('')}</div></div>
+      <div id="ncd"><input id="ncq" placeholder="Search colleague…" style="margin-bottom:8px"><div id="ncl" class="nc-list">${users.map((u) => `<a class="conv" data-uid="${u.id}"><span class="av-wrap">${avatar(u.name, u.color)}${presDot(u.id)}</span><span><b>${esc(u.name)}</b><div class="small muted">${ROLE[u.role] || u.role} · <span data-pres-text="${u.id}">${isOnlineUser(u.id) ? '<span class="pres on inline"></span> Online' : esc(presenceText(u.id))}</span></div></span></a>`).join('')}</div></div>
       <div id="ncg" class="hidden"><label class="f"><span>Group name *</span><input name="name" id="ncn" placeholder="e.g. Planning & mechanics, Sunblind team"></label>
         <div class="small muted" style="margin-bottom:6px">Members</div><div class="nc-list">${users.map((u) => `<label class="check" style="display:flex;margin:5px 0"><input type="checkbox" value="${u.id}"> ${avatar(u.name, u.color)} ${esc(u.name)} <span class="small muted">${ROLE[u.role] || ''}</span></label>`).join('')}</div></div>`,
     onOpen: (m) => {
@@ -102,12 +137,22 @@ async function groupSettings(conv, members, after) {
 
 // ---------- a conversation (used on the messages page, in work orders and in the mechanic app) ----------
 async function chatView(el, convId, { onTitle } = {}) {
+  if (!Object.keys(_presence).length) await loadPresence();
   let data = await api.get(`/api/chat/conversations/${convId}/messages`);
   let messages = data.messages, replyTo = null, editing = null;
   const conv = data.conversation;
   _openConv = conv.id;
   onTitle?.(conv);
-  el.innerHTML = `<div class="chat">
+  // online status: the other person, or who of the group is online
+  let statusHtml;
+  if (conv.kind === 'direct' && conv.other_id) {
+    statusHtml = `<div class="chat-status" data-pres-text="${conv.other_id}">${isOnlineUser(conv.other_id) ? '<span class="pres on inline"></span> Online' : esc(presenceText(conv.other_id))}</div>`;
+  } else {
+    const people = conv.everyone ? await api.get('/api/chat/users').catch(() => []) : data.members.filter((m) => m.user_id !== ME.id).map((m) => ({ id: m.user_id, name: m.name }));
+    const names = Object.fromEntries(people.map((p) => [p.id, p.name.split(' ')[0]]));
+    statusHtml = `<div class="chat-status" data-pres-group="${people.map((p) => p.id).join(',')}" data-names="${esc(JSON.stringify(names))}"></div>`;
+  }
+  el.innerHTML = `<div class="chat">${statusHtml}
     <div class="chat-msgs" id="cm">${data.has_more ? '<div style="text-align:center"><button class="btn sm" id="older">Load older messages</button></div>' : ''}<div id="cmList"></div></div>
     <div class="chat-reply hidden" id="crp"></div>
     <form class="chat-compose" id="cf"><label class="btn icon" title="Send photo or file">📎<input type="file" multiple class="hidden" id="cfile"></label>
@@ -154,7 +199,7 @@ async function chatView(el, convId, { onTitle } = {}) {
   const atBottom = () => box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   const toBottom = () => { box.scrollTop = box.scrollHeight; };
   const markRead = () => { if (messages.length && document.visibilityState === 'visible' && document.body.contains(el)) api.post(`/api/chat/conversations/${conv.id}/read`, { last_id: messages[messages.length - 1].id }).then(refreshChatBadge).catch(() => {}); };
-  render(); toBottom(); markRead();
+  render(); toBottom(); markRead(); drawPresence();
   // images load later and change the height
   list.addEventListener('load', (e) => { if (e.target.tagName === 'IMG' && atBottom()) toBottom(); }, true);
   setTimeout(toBottom, 300);

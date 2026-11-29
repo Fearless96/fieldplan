@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.3
+- Messages: see who is online (green dot) or when someone was last seen ("Last seen today at 14:05"); in group chats you see who is online right now
+- Free remote access for mechanics: permanent https address via Tailscale Funnel — no domain, no subscription, no router settings; mechanics need nothing extra
+- Login protection recognises the real address of visitors coming in through remote access
+
 ## 1.3.2
 - Manuals are always available to every mechanic, whatever their permissions — also without connection: all manuals and their PDF attachments are stored on the phone, and searching works offline
 - The "No connection" bar no longer covers the top of the mechanic app

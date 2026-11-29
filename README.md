@@ -14,7 +14,7 @@ You need **one main computer** and any number of **workstations**.
    - FieldPlan starts with Windows and keeps running in the system tray (next to the clock), also when its window is closed.
 2. **Other office computers**: run the same installer and choose **Workstation**. FieldPlan finds the main computer on the network by itself.
 3. **Sign in** with `admin` / `admin123`. Change this password right away (Users & permissions).
-4. **Mechanics outside the office** (4G/5G): open **Remote access** and follow the steps. It takes about 10 minutes and uses a free Cloudflare account. Mechanics scan the QR code, sign in once and choose **"Add to Home Screen"**. FieldPlan then works like an app on their phone, keeps them signed in for 7 days, and shows the downloaded agenda even without a connection.
+4. **Mechanics outside the office** (4G/5G): open **Remote access** and choose **Free permanent address via Tailscale**. Install Tailscale (free) on the main computer, sign in once, and press *Save & connect*. You get a fixed `https://…ts.net` address, with no domain, no subscription and no router settings. (A permanent address on your own domain via Cloudflare is also possible.) Mechanics scan the QR code, sign in once and choose **"Add to Home Screen"**. FieldPlan then works like an app on their phone, keeps them signed in for 7 days, and shows the downloaded agenda even without a connection.
 5. **Coming from Admicom/Admicon or Excel?** Use **Import data**. Import customers first, then objects, items and work orders.
 
 Windows may show "Windows protected your PC" the first time (the installer is not code-signed yet). Click **More info → Run anyway**.
