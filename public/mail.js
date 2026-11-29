@@ -65,14 +65,7 @@ route(/^#\/account$/, async () => {
     ${office ? '<div class="panel" id="accMail"></div>' : ''}</div>`;
   $('#accPw').onclick = changePassword; $('#accOut').onclick = logout;
   if (!office) return;
-  const load = async () => {
-    const r = await api.get('/api/mail/account');
-    mailAccountForm($('#accMail'), r.account, { title: '✉ My email account',
-      intro: `<p class="small muted">Link your own mailbox so emails to customers (invoices, reminders, appointment confirmations, completed work orders) are sent from your address and replies come back to you.</p>
-      <p class="small muted">${r.company ? `<span>Without your own account, emails go out from the company account:</span> <b class="notr">${esc(r.company_email)}</b>` : 'There is no company email account yet either; the administrator can add one under Settings.'}</p>
-      <p class="small muted">Gmail and Outlook usually require an app password instead of your normal password (created in your Google / Microsoft account security settings). The password is stored encrypted.</p>`,
-      onSave: async (d) => { await api.put('/api/mail/account', d); load(); }, onDelete: async () => { await api.del('/api/mail/account'); load(); } });
-  };
+  const load = () => mailAddressList($('#accMail'), load, true);
   load();
   if ($('#accLog')) api.get('/api/mail/log').then((rows) => { rows = rows.filter((x) => x.user_name === ME.name).slice(0, 30); $('#accLog').innerHTML = `<h2>Emails I sent</h2>${mailLogTable(rows)}`; }).catch(() => {});
 });
@@ -84,14 +77,11 @@ function mailLogTable(rows) {
 async function composeMail({ kind = 'forward', entity_type, entity_id, onSent } = {}) {
   if (!can('email.send')) return toast('You do not have permission to send emails', 'error');
   const st = await api.get('/api/mail/status');
-  if (!st.can_send) {
-    return modal({ title: 'No email account linked', body: `<p>To send emails, link your own mailbox under <b>My account</b>${ME.role === 'admin' ? ', or set up a company email account under <b>Settings → Email</b>' : ' (or ask the administrator to set up a company email account)'}.</p>`,
-      buttons: [{ label: 'Close' }, { label: 'Open My account', cls: 'primary', onClick: (c) => { c(); go('#/account'); } }] });
-  }
+  if (!st.can_send) return mailSignIn({ intro: 'To send emails, sign in with your mailbox first.', onDone: () => composeMail({ kind, entity_type, entity_id, onSent }) });
   const m = await api.get(`/api/mail/compose?kind=${kind}&entity_type=${entity_type || ''}&entity_id=${entity_id || ''}`);
   const hist = entity_type ? await api.get(`/api/mail/log?entity_type=${entity_type}&entity_id=${entity_id}`).catch(() => []) : [];
   modal({ title: `✉ ${MAIL_KIND_LABEL[kind] || 'Email'}`, wide: true,
-    body: `<form id="cmF"><div class="small muted" style="margin-bottom:8px">From: <b class="notr">${esc(m.from || '')}</b>${st.pdf ? '' : ' · documents are attached as HTML file (PDF is made on the main computer with the FieldPlan app)'}</div>
+    body: `<form id="cmF"><div class="small muted" style="margin-bottom:8px">From: ${m.from_options && m.from_options.length > 1 ? `<select name="account_id" class="notr" style="width:auto;display:inline-block;padding:3px 6px">${m.from_options.map((o) => `<option value="${o.id}" ${o.id === m.account_id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>` : `<b class="notr">${esc(m.from || '')}</b>`}${st.pdf ? '' : ' · documents are attached as HTML file (PDF is made on the main computer with the FieldPlan app)'}</div>
       ${formHtml([{ name: 'to', label: 'To *', required: true, value: m.to, placeholder: 'name@example.com — several addresses separated by commas', wide: true }, { name: 'cc', label: 'CC', value: m.cc, wide: true },
         { name: 'subject', label: 'Subject *', required: true, value: m.subject, wide: true }, { name: 'body', label: 'Message', type: 'textarea', value: m.body, wide: true, rows: 12 }])}
       ${m.attachments.length ? `<h3>Attachments</h3><div class="att-pick">${m.attachments.map((a) => `<label class="check"><input type="checkbox" value="${esc(a.key)}" ${a.checked ? 'checked' : ''}> 📎 <span class="notr">${esc(a.label)}</span></label>`).join('')}</div>` : ''}</form>
@@ -161,15 +151,70 @@ route(/^#\/mail$/, async () => {
   tabs($('#mlT'), [['sent', 'Sent'], ['in', 'Received replies']], tab, (k) => { tab = k; show(); });
   show();
   $('#mlNew').onclick = () => composeMail({ kind: 'forward' });
-  $('#mlWeb').onclick = () => openWebmail();
+  $('#mlWeb').onclick = () => mailAddressesPopup();
   $('#mlCheck').onclick = async () => { const r = await api.post('/api/mail/check').catch(fail); if (r) { const bad = r.accounts.filter((a) => a.last_error); toast(r.accounts.length ? (bad.length ? 'Checked — problem: ' + bad[0].last_error : 'Mailboxes checked') : 'No mailbox with "read replies" switched on', bad.length ? 'error' : 'ok'); show(); } };
 });
-// opens the sign-in page of the linked mailbox (webmail) — in the desktop app it opens in the normal web browser
-async function openWebmail() {
-  const w = await api.get('/api/mail/webmail');
-  if (w.url) { window.open(w.url, '_blank', 'noopener'); return; }
-  modal({ title: 'Sign in to email', body: `<p>${w.has_account ? 'The web address of your mailbox is not known yet.' : 'No email account is linked yet.'}</p><p class="small muted">${w.has_account ? 'Enter it under My account → Webmail address (for example https://outlook.office.com or the webmail of your provider).' : 'Link your mailbox under My account; choose your provider and the webmail address is filled in for you.'}</p>`,
-    buttons: [{ label: 'Close' }, { label: 'Open My account', cls: 'primary', onClick: (c) => { c(); go('#/account'); } }] });
+// ---------- sign in to a mailbox (popup): address + password, the servers are found automatically ----------
+function mailSignIn({ onDone, email = '', intro = '', company = false } = {}) {
+  const m = modal({ title: company ? '✉ Sign in — company email account' : '✉ Sign in to email', body: `${intro ? `<p>${esc(intro)}</p>` : ''}
+    <form id="siF" autocomplete="off">${formHtml([{ name: 'email', label: 'Email address *', type: 'email', required: true, value: email, placeholder: 'name@company.com' },
+      { name: 'password', label: 'Password / app password *', type: 'password', required: true, attrs: 'autocomplete="new-password"' },
+      { name: 'from_name', label: 'Name shown to the recipient', value: company ? (SETTINGS.company_name || '') : ME.name },
+      { name: 'read_replies', label: 'Read replies from this mailbox (recognised automatically and stored with the record)', type: 'checkbox', wide: true, value: 1 }])}
+      <details id="siAdv" class="small" style="margin-top:6px"><summary>Advanced: server settings (normally found automatically)</summary>
+        <div class="form-grid" style="margin-top:6px">${[{ name: 'smtp_host', label: 'Outgoing mail server (SMTP)', placeholder: 'automatic' }, { name: 'smtp_port', label: 'Port', type: 'number' },
+          { name: 'smtp_security', label: 'Security', type: 'select', options: [['starttls', 'STARTTLS (usually port 587)'], ['ssl', 'SSL/TLS (usually port 465)'], ['none', 'None (not recommended)']] },
+          { name: 'username', label: 'Username (usually your email address)' }, { name: 'imap_host', label: 'Incoming mail server (IMAP)', placeholder: 'automatic' }, { name: 'imap_port', label: 'IMAP port', type: 'number' },
+          { name: 'imap_security', label: 'IMAP security', type: 'select', options: [['ssl', 'SSL/TLS (usually port 993)'], ['starttls', 'STARTTLS (usually port 143)'], ['none', 'None (not recommended)']] }].map((f) => field(f)).join('')}</div></details></form>
+    <div id="siMsg" class="small" style="margin-top:8px"></div>
+    <p class="small muted">Gmail, Outlook, iCloud and Yahoo usually need an app password instead of your normal password. The password is stored encrypted on the main computer.</p>`,
+    buttons: [{ label: 'Cancel' }, { label: 'Sign in', cls: 'primary', onClick: async (c, el) => {
+      const d = readForm($('#siF', el)); d.read_replies = !!d.read_replies; d.company = company;
+      for (const k of Object.keys(d)) if (d[k] === '' || d[k] === null) delete d[k];
+      const msg = $('#siMsg', el); msg.innerHTML = `<span class="muted">${esc(tr('Searching the mail servers and testing the connection…'))}</span>`;
+      const res = await fetch('/api/mail/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d), credentials: 'same-origin' });
+      const r = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        msg.innerHTML = `<span style="color:var(--bad)">✗ ${esc(tr(r.error || 'Sign in failed'))}</span>`;
+        if (r.detected) { for (const k of ['smtp_host', 'smtp_port', 'smtp_security', 'imap_host', 'imap_port', 'imap_security']) { const i = $(`#siF [name="${k}"]`, el); if (i && !i.value && r.detected[k] != null) i.value = r.detected[k]; } if (r.field !== 'password') $('#siAdv', el).open = true; }
+        if (r.field) showFieldError(r.field, tr(r.error));
+        return;
+      }
+      c();
+      toast(`${tr('Signed in')}: ${r.account.email}${r.reading_replies ? '' : ''}`, 'ok');
+      if (r.warnings && r.warnings.length) toast(r.warnings[0], 'error');
+      onDone?.(r);
+    } }] });
+  return m;
+}
+// the list of linked addresses (several per user), with webmail, default, settings and sign out
+async function mailAddressList(el, reload, inline = false) {
+  const r = await api.get('/api/mail/accounts');
+  el.innerHTML = `${inline ? '<h2>✉ My email addresses</h2><p class="small muted">Sign in with one or more mailboxes. Emails to customers are sent from your default address (★), or choose another one when sending. Replies to all of them are recognised.</p>' : ''}
+    ${r.accounts.length ? `<div class="mail-addrs">${r.accounts.map((a) => `<div class="mail-addr" data-id="${a.id}"><div class="grow"><b class="notr">${esc(a.email)}</b> ${a.is_default ? '<span class="badge accepted">★ default</span>' : ''}${a.active ? '' : ' <span class="badge">off</span>'}
+        <div class="small muted"><span class="notr">${esc(a.from_name || '')}</span>${a.imap_enabled ? ` · <span>replies are read</span>${a.last_error ? ` · <span style="color:var(--bad)">${esc(a.last_error)}</span>` : ''}` : ''}</div></div>
+        <div class="flex wrap">${a.webmail ? `<a class="btn sm" href="${esc(a.webmail)}" target="_blank" rel="noopener" title="Open the mailbox in the browser">Webmail ↗</a>` : ''}${a.is_default ? '' : '<button class="btn sm" data-def>★ Make default</button>'}<button class="btn sm" data-edit>Settings</button><button class="btn sm danger" data-out>Sign out</button></div></div>`).join('')}</div>`
+      : `<div class="empty">No email address linked yet</div>`}
+    <div class="flex wrap" style="margin-top:10px"><button class="btn primary" data-add>＋ ${r.accounts.length ? 'Sign in with another address' : 'Sign in to email'}</button></div>
+    ${r.company ? `<p class="small muted" style="margin-top:8px"><span>Without your own address, emails go out from the company account:</span> <b class="notr">${esc(r.company.email)}</b></p>` : ''}`;
+  $('[data-add]', el).onclick = () => mailSignIn({ onDone: reload });
+  $$('.mail-addr', el).forEach((row) => {
+    const a = r.accounts.find((x) => x.id == row.dataset.id);
+    if ($('[data-def]', row)) $('[data-def]', row).onclick = async () => { await api.post(`/api/mail/accounts/${a.id}/default`); toast('Default address changed', 'ok'); reload(); };
+    $('[data-out]', row).onclick = async () => { if (await yesNo('Sign out of this email address?', `${a.email}: FieldPlan no longer sends from it or reads replies in it. Emails sent earlier stay in the history.`)) { await api.del('/api/mail/accounts/' + a.id); toast('Signed out', 'ok'); reload(); } };
+    $('[data-edit]', row).onclick = () => {
+      const mm = modal({ title: a.email, wide: true, body: '<div id="maEdit"></div>' });
+      mailAccountForm($('#maEdit', mm.el), a, { testBody: { account_id: a.id }, onSave: async (d) => { await api.put('/api/mail/accounts/' + a.id, d); mm.close(); reload(); } });
+    };
+  });
+}
+// "Sign in to email" on the Email page: popup with the linked addresses (or straight to signing in)
+async function mailAddressesPopup() {
+  const r = await api.get('/api/mail/accounts');
+  if (!r.accounts.length) return mailSignIn({ onDone: () => mailAddressesPopup() });
+  const m = modal({ title: '✉ My email addresses', wide: true, body: '<div id="maList"></div>', buttons: [{ label: 'Close' }] });
+  const load = () => mailAddressList($('#maList', m.el), load);
+  load();
 }
 // an email saved from Outlook (.eml) is processed exactly like a reply that arrived in a linked mailbox
 async function uploadEml(file) {
@@ -195,9 +240,10 @@ new MutationObserver(() => {
     <p class="small muted">Automatic emails go out from the account of the person who planned / completed the work, or else from the company account.</p>`;
   form.appendChild(auto);
   box.innerHTML = '<div class="panel" id="coMail"></div><div class="panel" id="mailTpl"></div>';
-  const loadAcc = async () => mailAccountForm($('#coMail'), await api.get('/api/mail/company-account'), { title: '✉ Company email account',
-    intro: '<p class="small muted">Used by everyone who has not linked an own mailbox, and for automatic emails. Tip: use a shared address like info@ or administratie@. Each user can link an own mailbox under My account.</p>',
-    testBody: { which: 'company' }, onSave: async (d) => { await api.put('/api/mail/company-account', d); loadAcc(); }, onDelete: async () => { await api.del('/api/mail/company-account'); loadAcc(); } });
+  const loadAcc = async () => { mailAccountForm($('#coMail'), await api.get('/api/mail/company-account'), { title: '✉ Company email account',
+    intro: '<p class="small muted">Used by everyone who has not linked an own mailbox, and for automatic emails. Tip: use a shared address like info@ or administratie@. Each user can link an own mailbox under My account.</p><p><button type="button" class="btn primary" id="coSignin">✉ Sign in with address and password</button> <span class="small muted">or fill in the server details below</span></p>',
+    testBody: { which: 'company' }, onSave: async (d) => { await api.put('/api/mail/company-account', d); loadAcc(); }, onDelete: async () => { await api.del('/api/mail/company-account'); loadAcc(); } })
+    ; const b = $('#coSignin'); if (b) b.onclick = () => mailSignIn({ company: true, onDone: () => loadAcc() }); };
   loadAcc();
   api.get('/api/mail/templates').then((list) => {
     $('#mailTpl').innerHTML = `<h2>Email texts</h2><p class="small muted">Leave a text empty to use the standard text in the company language. Placeholders such as <span class="code">{{contact}}</span>, <span class="code">{{invoice_number}}</span>, <span class="code">{{amount_open}}</span>, <span class="code">{{date}}</span>, <span class="code">{{time_from}}</span> are filled in automatically.</p>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+- Email: "Sign in to email" now opens a sign-in popup inside FieldPlan instead of another page. Enter your email address and password; FieldPlan finds the mail servers itself (known providers, the mail servers of your domain such as Google Workspace or Microsoft 365, the public provider database, or a best guess), tests the connection and links the mailbox. Server details stay available under "Advanced". Sending an email without a linked mailbox opens the same popup
+- Several email addresses per user: sign in with as many mailboxes as you like (e.g. personal, sales@, service@). One is the default (★); when sending you choose the From address. Replies to all of them are recognised. Manage them under My account or the Email page (webmail link, make default, settings, sign out)
+- The administrator can sign in the company email account the same way (Settings → Email)
+
 ## 1.6.0
 - Backups: choose how often a backup is made (every 15 minutes up to once a week) under Backups or Settings. The standard is now once every 24 hours; installations still on the old standard (15 minutes) move along once. A backup is still made before every update
 - Email page: "Sign in to email" opens the sign-in page of your mailbox (webmail) in the browser. Filled in automatically for Outlook / Microsoft 365, Gmail, iCloud, Yahoo and GMX; for other providers enter the webmail address under My account

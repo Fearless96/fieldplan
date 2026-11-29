@@ -366,3 +366,7 @@ table.fd input, table.fd select { width: 100%; min-width: 90px; } table.fd td { 
 .stock-bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .stock-bar span { display: block; height: 100%; }
 tr.row-low td { background: rgba(217,138,28,.07); }
 .min-btn { font-weight: 700; }
+
+/* ---- v1.7: several email addresses ---- */
+.mail-addrs { display: flex; flex-direction: column; gap: 8px; }
+.mail-addr { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); flex-wrap: wrap; }
