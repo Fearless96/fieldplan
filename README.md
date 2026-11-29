@@ -53,6 +53,7 @@ Publishing an update is one command (see **RELEASING.md**). Every FieldPlan app 
 | Data sheets | Your own sheet designer: sections, fields, units, widths and required fields, with a live preview. Filled and empty sheets can be printed or saved as PDF. |
 | Manuals | Knowledge base with the FieldPlan manual, your own product manuals and PDF attachments. Also in the mechanic app; articles can be office-only. |
 | Password vault | Encrypted (AES-256) codes and passwords, linked to customers or locations, optionally shared with the mechanics who have a job there. Every view is logged. |
+| Messages | Chat person to person, in groups, in the "Everyone" channel and per work order. Live delivery with notifications and unread counters; photos and files, replies, read receipts. |
 | Light / dark | Light, Dark or Automatic (follows Windows or the phone), remembered per user. |
 | Clear errors | Problems point at the field that needs attention, never a technical database message. |
 

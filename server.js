@@ -572,6 +572,7 @@ const upload = multer({
 const ENTITY_TYPES = ['workorder', 'object', 'customer', 'quote', 'invoice', 'template', 'manual'];
 const ENTITY_PERM = { workorder: 'workorders.view', object: 'objects.view', customer: 'customers.view', quote: 'quotes.view', invoice: 'invoices.view', template: 'templates.edit' };
 function canAccessEntity(user, type, id) {
+  if (type === 'chat') return !!ctx.chatCanAccess?.(user, id);
   if (type === 'manual') { const a = get('SELECT audience FROM manual_articles WHERE id=?', id); return !!a && (a.audience !== 'office' || isOffice(user)); }
   if (isOffice(user)) return can(user, ENTITY_PERM[type]) || (type === 'object' && can(user, 'workorders.view'));
   if (type === 'workorder') return mechanicCanSeeWO(user, id);
@@ -916,6 +917,7 @@ const ctx = { db, all, get, run, insert, update, pick, wrap, need, can, role, is
   mechanicCanSeeWO, mechanicCanSeeObject, openInvoices: () => openInvoices(), recalcInvoice: (id) => recalcInvoice(id), DATA_DIR, UPLOAD_DIR, runtime, PORT: () => PORT };
 require('./lib/routes-extra')(app, ctx);
 require('./lib/routes-v12')(app, ctx);
+require('./lib/chat')(app, ctx);
 require('./lib/backup').register(app, ctx);
 require('./lib/remote').register(app, ctx);
 

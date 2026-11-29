@@ -72,7 +72,7 @@ route(/^#\/workorders\/(\d+)(?:\?(.*))?$/, async (id, query) => {
   el.innerHTML = `${holdBanner(w.customer_on_hold, w.customer?.name)}<div class="tabs" id="t"></div><div id="tc"></div>`;
   const reload = async () => { w = await api.get('/api/workorders/' + id); drawTabs(); show(activeTab); };
   const drawTabs = () => tabs($('#t'), [['overview', 'General'], ['report', 'Work report', w.entries.length], ['materials', 'Materials', w.materials.length],
-    ['meas', 'Data sheets', w.measurements.length], ['files', 'Photos & attachments', w.attachments.length], ['sign', 'Customer signature' + (w.signed_at ? ' ✓' : '')], ['history', 'Location history'], ['log', 'Log']], activeTab, (k) => { activeTab = k; show(k); });
+    ['meas', 'Data sheets', w.measurements.length], ...(can('chat') ? [['chat', '💬 Chat']] : []), ['files', 'Photos & attachments', w.attachments.length], ['sign', 'Customer signature' + (w.signed_at ? ' ✓' : '')], ['history', 'Location history'], ['log', 'Log']], activeTab, (k) => { activeTab = k; show(k); });
 
   const show = async (k) => {
     const tc = $('#tc');
@@ -100,6 +100,11 @@ route(/^#\/workorders\/(\d+)(?:\?(.*))?$/, async (id, query) => {
     }
     if (k === 'report') drawReport(tc, w, reload);
     if (k === 'materials') drawMaterials(tc, w, reload);
+    if (k === 'chat') {
+      tc.innerHTML = '<div class="panel flush chat-main" style="height:calc(100vh - 230px)"><div class="chat-body" id="woc"></div></div>';
+      const r = await api.post(`/api/workorders/${w.id}/chat`);
+      await chatView($('#woc'), r.id);
+    }
     if (k === 'meas') { tc.innerHTML = '<div id="mp"></div>'; measurementsPanel($('#mp'), { list: w.measurements, woId: w.id, canAdd: can('measurements.edit'), canEditFn: () => can('measurements.edit'), reload }); }
     if (k === 'files') { tc.innerHTML = `<div class="panel" id="ap"></div>`; attachmentsPanel($('#ap'), 'workorder', w.id, { onChange: async () => { w = await api.get('/api/workorders/' + id); drawTabs(); } }); }
     if (k === 'sign') {

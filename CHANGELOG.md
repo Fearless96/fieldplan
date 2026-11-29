@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+- Internal messages: chat person to person, in group chats, in the "Everyone" channel and per work order
+- New messages arrive instantly, with a sound, a desktop/phone notification and an unread counter
+- Send photos and files (drag & drop or paste), reply to a message, edit or delete your own messages, see when a message was read
+- Available in the office, in the desktop app and in the mechanic app; can be switched off per profile
+
 ## 1.2.1
 - FieldPlan now checks for updates every 12 hours (and at start-up) instead of every 4 hours
 

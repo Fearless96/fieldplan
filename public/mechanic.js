@@ -4,7 +4,7 @@ function renderMechanicShell() {
   if ($('#m-body')) { highlightMNav(); return; }
   $('#app').innerHTML = `<div class="m-shell"><div class="m-top"><a class="back hidden" id="mBack" href="#/m/agenda">‹</a><h1 id="mTitle">FieldPlan</h1>${ME.role !== 'mechanic' ? '<a class="btn sm" href="#/dashboard">Office</a>' : ''}${avatar(ME.name, ME.color)}</div>
     <div id="m-body"></div>
-    <nav class="m-nav"><a href="#/m/agenda"><span class="i">📅</span>Agenda</a><a href="#/m/orders"><span class="i">🛠</span>Work orders</a><a href="#/m/manuals"><span class="i">📖</span>Manuals</a><a href="#/m/profile"><span class="i">👤</span>Me</a></nav></div>`;
+    <nav class="m-nav"><a href="#/m/agenda"><span class="i">📅</span>Agenda</a><a href="#/m/orders"><span class="i">🛠</span>Work orders</a><a href="#/m/messages"><span class="i">💬</span>Messages</a><a href="#/m/manuals"><span class="i">📖</span>Manuals</a><a href="#/m/profile"><span class="i">👤</span>Me</a></nav></div>`;
   highlightMNav();
 }
 function highlightMNav() { $$('.m-nav a').forEach((a) => a.classList.toggle('active', location.hash.startsWith(a.getAttribute('href')))); }
@@ -69,8 +69,8 @@ route(/^#\/m\/wo\/(\d+)(?:\?(.*))?$/, async (id, query) => {
   const b = mPage(w.number, ME.role === 'mechanic' ? '#/m/agenda' : '#/workorders/' + id);
   b.innerHTML = `<div class="m-tabs" id="mt"></div><div class="m-body" id="mc"></div>`;
   const drawTabs = () => {
-    $('#mt').innerHTML = [['info', 'Info'], ['work', `Work (${w.entries.length})`], ['materials', `Materials (${w.materials.length})`], ['photos', `Photos (${w.attachments.filter((a) => a.kind === 'photo').length})`], ['meas', `Data sheets (${w.measurements.length})`], ['history', 'History'], ['sign', w.signed_at ? 'Signed ✓' : 'Sign']]
-      .filter(([k]) => ME.role !== 'mechanic' || ({ materials: 'm.materials', photos: 'm.photos', history: 'm.history', sign: 'm.sign', meas: 'm.measurements' }[k] ? can({ materials: 'm.materials', photos: 'm.photos', history: 'm.history', sign: 'm.sign', meas: 'm.measurements' }[k]) : true))
+    $('#mt').innerHTML = [['info', 'Info'], ['work', `Work (${w.entries.length})`], ['materials', `Materials (${w.materials.length})`], ['photos', `Photos (${w.attachments.filter((a) => a.kind === 'photo').length})`], ['meas', `Data sheets (${w.measurements.length})`], ['chat', '💬 Chat'], ['history', 'History'], ['sign', w.signed_at ? 'Signed ✓' : 'Sign']]
+      .filter(([k]) => ME.role !== 'mechanic' || ({ materials: 'm.materials', photos: 'm.photos', history: 'm.history', sign: 'm.sign', meas: 'm.measurements', chat: 'chat' }[k] ? can({ materials: 'm.materials', photos: 'm.photos', history: 'm.history', sign: 'm.sign', meas: 'm.measurements', chat: 'chat' }[k]) : true))
       .map(([k, l]) => `<a data-k="${k}" class="${k === tab ? 'active' : ''}">${l}</a>`).join('');
     $$('#mt a').forEach((a) => (a.onclick = () => { tab = a.dataset.k; drawTabs(); show(); }));
   };
@@ -78,6 +78,11 @@ route(/^#\/m\/wo\/(\d+)(?:\?(.*))?$/, async (id, query) => {
   const show = async () => {
     const c = $('#mc');
     const o = w.object, cu = w.customer;
+    if (tab === 'chat') {
+      c.innerHTML = '<div class="m-chat in-tab" id="woc"></div>';
+      const r = await api.post(`/api/workorders/${w.id}/chat`);
+      await chatView($('#woc'), r.id);
+    }
     if (tab === 'meas') {
       c.innerHTML = '<div id="mp"></div>';
       const reload = async () => { await refresh(); measurementsPanel($('#mp'), { list: w.measurements, woId: w.id, canAdd: can('m.measurements') || ME.role !== 'mechanic', canEditFn: (m) => m.user_id === ME.id || can('measurements.edit'), reload }); };

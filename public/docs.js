@@ -141,7 +141,7 @@ route(/^#\/templates\/(\d+)$/, async (id) => {
   $$('#tf textarea').forEach((ta) => ta.addEventListener('focus', () => (lastTa = ta)));
   $$('[data-ph]').forEach((c) => (c.onclick = () => { const s = lastTa.selectionStart; lastTa.value = lastTa.value.slice(0, s) + `{{${c.dataset.ph}}}` + lastTa.value.slice(lastTa.selectionEnd); lastTa.focus(); preview(); }));
   const data = () => ({ ...readForm($('#tf')), doc_type: t.doc_type, logo_attachment_id: t.logo_attachment_id });
-  const preview = debounce(async () => { const r = await fetch('/print/template-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data()) }); $('#pv').srcdoc = await r.text(); }, 400);
+  const preview = debounce(async () => { if (!$('#tf') || !$('#pv')) return; /* page was left */ const r = await fetch('/print/template-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data()) }); { const html = await r.text(); if ($('#pv')) $('#pv').srcdoc = html; } }, 400);
   $('#tf').oninput = preview; $('#tf').onchange = preview; preview();
   $('#logoBtn').onclick = () => $('#logoIn').click();
   $('#logoIn').onchange = async () => {

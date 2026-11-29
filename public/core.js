@@ -144,12 +144,12 @@ const parseJson = (s, d = {}) => { try { return JSON.parse(s || '') || d; } catc
 // ---------- router ----------
 const routes = [];
 const route = (re, fn) => routes.push([re, fn]);
-let currentCleanup = null, navSeq = 0;
-function onCleanup(fn) { currentCleanup = fn; }
+let cleanups = [], navSeq = 0;
+function onCleanup(fn) { cleanups.push(fn); }
 async function router() {
   if (!ME) return;
   const seq = ++navSeq;
-  if (currentCleanup) { try { currentCleanup(); } catch {} currentCleanup = null; }
+  for (const fn of cleanups.splice(0)) { try { fn(); } catch {} }
   const h = location.hash || '';
   const isMech = ME.role === 'mechanic';
   if (!h || h === '#/' || (isMech && !h.startsWith('#/m/'))) { location.hash = isMech ? '#/m/agenda' : (NAV.find((n) => n.href && (!n.perm || can(...n.perm)) && (!n.roles || n.roles.includes(ME.role)))?.href || '#/m/agenda'); return; }
@@ -196,7 +196,7 @@ async function logout() { await api.post('/api/logout').catch(() => {}); ME = nu
 
 // ---------- office shell ----------
 const NAV = [
-  { sec: 'Overview' }, { href: '#/dashboard', ico: '▦', label: 'Dashboard', perm: ['dashboard'] },
+  { sec: 'Overview' }, { href: '#/dashboard', ico: '▦', label: 'Dashboard', perm: ['dashboard'] }, { href: '#/messages', ico: '💬', label: 'Messages', perm: ['chat'] },
   { sec: 'Work' }, { href: '#/workorders', ico: '🛠', label: 'Work orders', perm: ['workorders.view'] },
   { href: '#/planning', ico: '📅', label: 'Planning board', perm: ['planning.edit'] }, { href: '#/agenda-preview', ico: '👁', label: 'Mechanic agendas', perm: ['agendas.view', 'planning.edit'] },
   { sec: 'Relations' }, { href: '#/customers', ico: '👥', label: 'Customers', perm: ['customers.view'] }, { href: '#/objects', ico: '📍', label: 'Objects / locations', perm: ['objects.view'] },

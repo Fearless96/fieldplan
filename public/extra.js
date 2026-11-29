@@ -101,7 +101,7 @@ route(/^#\/datasheets\/(\d+)$/, async (id) => {
     <div class="panel"><div class="panel-head"><h2>Fields</h2><div class="actions"><button class="btn sm" id="addH">+ Section</button><button class="btn sm primary" id="addF">+ Field</button></div></div><div id="fl"></div></div>
   </div><div><iframe id="pv"></iframe></div></div>`;
   const body = () => ({ name: $('#fn').value.trim(), sheet_title: $('#ft').value, description: $('#fd').value, color: $('#fc').value, footer_note: $('#ff').value, signature_lines: $('#fs').checked ? 1 : 0, active: $('#fa').checked ? 1 : 0, fields });
-  const preview = debounce(async () => { const r = await fetch('/print/datasheet-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body()) }); $('#pv').srcdoc = await r.text(); }, 350);
+  const preview = debounce(async () => { if (!$('#fn') || !$('#pv')) return; /* page was left */ const r = await fetch('/print/datasheet-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body()) }); { const html = await r.text(); if ($('#pv')) $('#pv').srcdoc = html; } }, 350);
   const draw = () => {
     $('#fl').innerHTML = fields.map((x, i) => {
       const deco = x.type === 'heading' || x.type === 'note';
