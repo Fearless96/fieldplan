@@ -45,7 +45,7 @@ Choose how often a backup is made under **Backups** (standard: once every 24 hou
 
 | Area | What |
 |---|---|
-| Work orders | Created by the office, imported, or from a quotation. Several mechanics per work order, who see each other's work. Internal notes for the office. The office can shorten the text the customer sees. The customer signs on the phone. |
+| Work orders | Created by the office, imported, or from a quotation. Any employee (mechanic, planner, administration) can be assigned, several per work order, who see each other's work. Internal notes for the office. The office can shorten the text the customer sees. The customer signs on the phone. |
 | Planning | Planning board with drag & drop (week and day view), and a personal agenda for each mechanic |
 | Objects / locations | All information per location, technical data and measurements, full history, attachments |
 | Measurements | Forms for awnings, roller shutters, screens, indoor blinds and general use. Types, models, sizes, motor and end-limit settings, sensors, fabric codes. Forms can be changed under **Measurement forms**. Mechanics fill them in on the phone; you choose per measurement whether it shows on the customer's work order. |

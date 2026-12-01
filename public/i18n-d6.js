@@ -87,6 +87,13 @@ Address copied|Adres gekopieerd|Dirección copiada|Adresse kopiert|Skopiowano ad
 Open this address in any browser to sign in. Office staff get the full office screen; mechanics get the mechanic app.|Open dit adres in een browser om in te loggen. Kantoor krijgt het volledige kantoorscherm; monteurs krijgen de monteursapp.|Abre esta dirección en cualquier navegador para iniciar sesión. La oficina ve la pantalla completa; los técnicos ven la app de técnico.|Öffnen Sie diese Adresse in einem Browser zum Anmelden. Büro erhält den vollen Büro-Bildschirm; Monteure die Monteur-App.|Otwórz ten adres w przeglądarce, aby się zalogować. Biuro ma pełny ekran biurowy; monterzy aplikację montera.|Ouvrez cette adresse dans un navigateur pour vous connecter. Le bureau obtient l'écran complet ; les techniciens l'application technicien.
 Locked out? Supplier recovery|Buitengesloten? Herstel door leverancier|¿Sin acceso? Recuperación del proveedor|Ausgesperrt? Wiederherstellung durch den Anbieter|Zablokowany? Odzyskiwanie przez dostawcę|Verrouillé ? Récupération par le fournisseur
 Administrator password reset|Beheerderswachtwoord opnieuw ingesteld|Contraseña de administrador restablecida|Administrator-Passwort zurückgesetzt|Hasło administratora zresetowane|Mot de passe administrateur réinitialisé
+Assigned|Toegewezen|Asignado|Zugewiesen|Przypisani|Assignés
+Assign employees|Medewerkers toewijzen|Asignar empleados|Mitarbeiter zuweisen|Przypisz pracowników|Affecter des employés
+Assigned employees|Toegewezen medewerkers|Empleados asignados|Zugewiesene Mitarbeiter|Przypisani pracownicy|Employés affectés
+Employee|Medewerker|Empleado|Mitarbeiter|Pracownik|Employé
+Employee *|Medewerker *|Empleado *|Mitarbeiter *|Pracownik *|Employé *
+Employee, start and end are required|Medewerker, begin en einde zijn verplicht|Empleado, inicio y fin son obligatorios|Mitarbeiter, Beginn und Ende sind erforderlich|Pracownik, początek i koniec są wymagane|Employé, début et fin sont obligatoires
+Notes for the employee|Notities voor de medewerker|Notas para el empleado|Notizen für den Mitarbeiter|Notatki dla pracownika|Notes pour l'employé
 Sign in|Inloggen|Iniciar sesión|Anmelden|Zaloguj|Se connecter
 Signed in|Ingelogd|Sesión iniciada|Angemeldet|Zalogowano|Connecté
 Signed out|Afgemeld|Sesión cerrada|Abgemeldet|Wylogowano|Déconnecté

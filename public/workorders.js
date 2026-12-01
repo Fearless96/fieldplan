@@ -8,7 +8,7 @@ route(/^#\/workorders(?:\?(.*))?$/, async (query) => {
   const el = page('Work orders', '<a class="btn primary" data-perm="workorders.edit" href="#/workorders/new">+ New work order</a>');
   el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Search number, title, customer, address…" style="max-width:320px" value="${esc(p.q || '')}">
     <div class="flex wrap" id="st">${[['', 'All open'], ...WO_STATUSES.map((s) => [s, STATUS_LABEL[s]])].map(([v, l]) => `<button class="btn sm ${(p.status || '') === v ? 'primary' : ''}" data-s="${v}">${l}</button>`).join('')}</div></div>
-    <div class="panel flush"><table class="list"><thead><tr><th>Number</th><th>Title</th><th>Customer / location</th><th>Type</th><th>Mechanics</th><th>Next appointment</th><th class="r">Hours</th><th>Status</th><th>Last change</th></tr></thead><tbody id="tb"></tbody></table></div>`;
+    <div class="panel flush"><table class="list"><thead><tr><th>Number</th><th>Title</th><th>Customer / location</th><th>Type</th><th>Assigned</th><th>Next appointment</th><th class="r">Hours</th><th>Status</th><th>Last change</th></tr></thead><tbody id="tb"></tbody></table></div>`;
   let status = p.status || '';
   const load = async () => {
     const st = status || 'new,planned,in_progress,completed';
@@ -39,7 +39,7 @@ route(/^#\/workorders\/new(?:\?(.*))?$/, async (query) => {
   const p = qs(query);
   const data = { customer_id: p.customer, object_id: p.object, order_type: list(SETTINGS.order_types)[0], priority: 'normal' };
   if (p.object && !p.customer) data.customer_id = (await api.get('/api/objects/' + p.object)).customer_id;
-  const mechs = await api.get('/api/mechanics');
+  const mechs = await api.get('/api/employees');
   const el = page('New work order', '', '<a href="#/workorders">Work orders</a> / new');
   el.innerHTML = `<form class="panel" id="f">${formHtml([
     { name: 'customer_id', label: 'Customer', type: 'select', options: [] }, { name: 'object_id', label: 'Object / location', type: 'select', options: [] },
@@ -48,7 +48,7 @@ route(/^#\/workorders\/new(?:\?(.*))?$/, async (query) => {
     { name: 'priority', label: 'Priority', type: 'select', empty: false, options: [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['urgent', 'Urgent']] },
     { name: 'reference', label: 'Customer reference / PO' },
     { name: 'description', label: 'Description / instructions for the mechanic', type: 'textarea', wide: true, rows: 5 }], data)}
-    <h3>Assign mechanics</h3><div>${mechs.map((m) => `<label class="check"><input type="checkbox" name="mech" value="${m.id}"> ${avatar(m.name, m.color)} ${esc(m.name)}</label>`).join('')}</div>
+    <h3>Assign employees</h3><div class="emp-pick">${mechs.map((m) => `<label class="check"><input type="checkbox" name="mech" value="${m.id}"> ${avatar(m.name, m.color)} ${esc(m.name)}${empTag(m.role)}</label>`).join('')}</div>
     <div class="flex" style="margin-top:14px"><button class="btn primary">Create work order</button><label class="check"><input type="checkbox" id="thenPlan" ${canPlan() ? 'checked' : 'disabled'}> open planning board afterwards</label></div></form>`;
   await customerObjectSelects($('#f'), data);
   $('#f').onsubmit = async (e) => {
@@ -77,13 +77,13 @@ route(/^#\/workorders\/(\d+)(?:\?(.*))?$/, async (id, query) => {
   const show = async (k) => {
     const tc = $('#tc');
     if (k === 'overview') {
-      const mechs = await api.get('/api/mechanics');
+      const mechs = await api.get('/api/employees');
       tc.innerHTML = `<div class="grid2"><form class="panel" id="wf"><h2>Work order details</h2>${formHtml([
         { name: 'customer_id', label: 'Customer', type: 'select', options: [] }, { name: 'object_id', label: 'Object / location', type: 'select', options: [] },
         { name: 'title', label: 'Title', wide: true }, { name: 'order_type', label: 'Type', type: 'select', empty: false, options: list(SETTINGS.order_types) },
         { name: 'priority', label: 'Priority', type: 'select', empty: false, options: [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['urgent', 'Urgent']] },
         { name: 'reference', label: 'Customer reference / PO' }, { name: 'description', label: 'Description / instructions for the mechanic', type: 'textarea', wide: true, rows: 5 }], w)}
-        <h3>Assigned mechanics</h3><div>${mechs.map((m) => `<label class="check"><input type="checkbox" name="mech" value="${m.id}" ${w.mechanics.some((x) => x.id === m.id) ? 'checked' : ''}> ${avatar(m.name, m.color)} ${esc(m.name)}</label>`).join('')}</div>
+        <h3>Assigned employees</h3><div class="emp-pick">${mechs.map((m) => `<label class="check"><input type="checkbox" name="mech" value="${m.id}" ${w.mechanics.some((x) => x.id === m.id) ? 'checked' : ''}> ${avatar(m.name, m.color)} ${esc(m.name)}${empTag(m.role)}</label>`).join('')}</div>
         <div style="margin-top:12px"><button class="btn primary" data-perm="workorders.edit">Save</button></div></form>
         <div>${w.customer ? `<div class="panel"><h2>Customer</h2><div class="kv"><div>Name</div><div><a href="#/customers/${w.customer.id}">${esc(w.customer.name)}</a></div><div>Contact</div><div>${esc(w.customer.contact)}</div><div>Phone</div><div>${esc(w.customer.phone)}</div><div>Email</div><div>${esc(w.customer.email)}</div></div></div>` : ''}
         ${w.object ? `<div class="panel"><h2>Location</h2><div class="kv"><div>Object</div><div><a href="#/objects/${w.object.id}">${esc(w.object.name)}</a></div><div>Address</div><div>${esc(w.object.address)}, ${esc(w.object.zip)} ${esc(w.object.city)}</div><div>Installation</div><div>${esc(w.object.brand)} ${esc(w.object.model)} ${esc(w.object.serial_number)}</div>${w.object.access_info ? `<div>Access</div><div>${nl2br(w.object.access_info)}</div>` : ''}</div></div>` : ''}
@@ -161,8 +161,8 @@ function drawReport(tc, w, reload) {
 }
 
 async function entryDialog(w, e, reload) {
-  const mechs = await api.get('/api/mechanics');
-  const defs = [...(e.id ? [] : [{ name: 'user_id', label: 'Mechanic', type: 'select', empty: false, options: mechs.map((m) => [m.id, m.name]) }]),
+  const mechs = await api.get('/api/employees');
+  const defs = [...(e.id ? [] : [{ name: 'user_id', label: 'Employee', type: 'select', empty: false, options: mechs.map((m) => [m.id, m.name + (m.role !== 'mechanic' ? ' (' + tr(ROLE_SHORT[m.role] || m.role) + ')' : '')]) }]),
     { name: 'work_date', label: 'Date', type: 'date', value: e.work_date || todayIso() }, { name: 'start_time', label: 'Start', type: 'time', attrs: 'step="900"' }, { name: 'end_time', label: 'End', type: 'time', attrs: 'step="900"' },
     { name: 'hours', label: 'Hours worked (per 0.25 = 15 min)', type: 'number', step: '0.25', attrs: 'min="0" max="24" inputmode="decimal"' }, { name: 'travel_hours', label: 'Travel hours (per 0.25)', type: 'number', step: '0.25', attrs: 'min="0" max="24" inputmode="decimal"' },
     { name: 'work_text', label: 'Work carried out (visible to customer)', type: 'textarea', wide: true, rows: 5 },

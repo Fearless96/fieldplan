@@ -264,6 +264,8 @@ app.get('/api/users', role('admin'), (req, res) => res.json(all(`SELECT id,usern
 app.get('/api/permissions', role('admin'), (req, res) => res.json({ permissions: PERMISSIONS, defaults: ROLE_DEFAULTS }));
 app.post('/api/users/:id/logout', role('admin'), wrap((req, res) => { run('DELETE FROM sessions WHERE user_id=?', req.params.id); res.json({ ok: true }); }));
 app.get('/api/mechanics', (req, res) => res.json(all("SELECT id,name,color,phone FROM users WHERE role='mechanic' AND active=1 ORDER BY name")));
+// Any active employee can be assigned to and planned for a work order (not only mechanics).
+app.get('/api/employees', need('workorders.view', 'workorders.edit', 'planning.edit', 'agendas.view'), (req, res) => res.json(all("SELECT id,name,color,phone,role FROM users WHERE active=1 ORDER BY (role='mechanic') DESC, name")));
 app.post('/api/users', role('admin'), wrap((req, res) => {
   const d = pick(req.body, USER_COLS);
   d.username = String(d.username || '').toLowerCase().trim();
@@ -609,7 +611,7 @@ app.get('/api/appointments', wrap((req, res) => {
 const APPT_COLS = ['workorder_id', 'user_id', 'start', 'end', 'title', 'notes', 'kind'];
 app.post('/api/appointments', need('planning.edit'), wrap((req, res) => {
   const d = pick(req.body, APPT_COLS);
-  if (!d.user_id || !d.start || !d.end) return res.status(400).json({ error: 'Mechanic, start and end are required' });
+  if (!d.user_id || !d.start || !d.end) return res.status(400).json({ error: 'Employee, start and end are required' });
   if (d.end <= d.start) return res.status(400).json({ error: 'End must be after start' });
   if (d.workorder_id && !d.title) d.title = get('SELECT title FROM workorders WHERE id=?', d.workorder_id)?.title;
   if (d.workorder_id) { const hold = holdBlock(req.user, get('SELECT customer_id FROM workorders WHERE id=?', d.workorder_id)?.customer_id, 'planning'); if (hold) return res.status(423).json({ error: hold, code: 'CUSTOMER_ON_HOLD' }); }

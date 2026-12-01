@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.12.0
+- Assign any employee to a work order, not only mechanics: planners, administration and the administrator can be assigned too (shown with their role). The same people can be scheduled on the planning board and in the appointment window. Planning someone also assigns them to the work order, exactly as before
+
 ## 1.11.0
 - Invoices and quotations: just start typing in the search box to find a document by customer, object/location (name, address or city), number or subject — no scrolling. The location is shown under the customer in the list
 - Password vault: a password can be linked to a subject (customer or location) and/or to a person. New "Personal" visibility makes a password private to that person (and the administrator). Search or filter the vault by person

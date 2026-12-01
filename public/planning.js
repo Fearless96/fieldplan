@@ -3,17 +3,17 @@
 const planState = { view: 'week', anchor: new Date(), weekend: [0, 6].includes(new Date().getDay()) };
 
 async function appointmentDialog(a, reload) {
-  const [mechs, wos] = await Promise.all([api.get('/api/mechanics'), api.get('/api/workorders?status=new,planned,in_progress')]);
+  const [mechs, wos] = await Promise.all([api.get('/api/employees'), api.get('/api/workorders?status=new,planned,in_progress')]);
   if (a.workorder_id && !wos.some((w) => w.id == a.workorder_id)) { const one = await api.get('/api/workorders/' + a.workorder_id).catch(() => null); if (one) wos.unshift(one); }
   const start = a.start ? new Date(a.start) : (() => { const d = new Date(); d.setHours(8, 0, 0, 0); return d; })();
   const end = a.end ? new Date(a.end) : new Date(start.getTime() + 2 * 3600e3);
   const data = { ...a, date: isoDate(start), st: `${pad(start.getHours())}:${pad(start.getMinutes())}`, et: `${pad(end.getHours())}:${pad(end.getMinutes())}`, kind: a.kind || 'work' };
-  const defs = [{ name: 'user_id', label: 'Mechanic *', type: 'select', empty: false, options: mechs.map((m) => [m.id, m.name]) },
+  const defs = [{ name: 'user_id', label: 'Employee *', type: 'select', empty: false, options: mechs.map((m) => [m.id, m.name + (m.role !== 'mechanic' ? ' (' + tr(ROLE_SHORT[m.role] || m.role) + ')' : '')]) },
     { name: 'kind', label: 'Kind', type: 'select', empty: false, options: [['work', 'Work order / job'], ['absence', 'Absence / leave / training'], ['other', 'Other']] },
     { name: 'workorder_id', label: 'Work order', type: 'select', empty: '— none —', options: wos.map((w) => [w.id, `${w.number} — ${w.title}${w.customer_name ? ' (' + w.customer_name + ')' : ''}`]), wide: true },
     { name: 'date', label: 'Date', type: 'date' }, { name: 'st', label: 'Start', type: 'time' }, { name: 'et', label: 'End', type: 'time' },
     { name: 'days', label: 'Repeat on following work days', type: 'number', value: 0, attrs: a.id ? 'disabled' : '' },
-    { name: 'title', label: 'Title (agenda text)', wide: true }, { name: 'notes', label: 'Notes for the mechanic', type: 'textarea', wide: true }];
+    { name: 'title', label: 'Title (agenda text)', wide: true }, { name: 'notes', label: 'Notes for the employee', type: 'textarea', wide: true }];
   modal({ title: a.id ? 'Edit appointment' : 'Plan appointment', wide: true, body: `<form>${formHtml(defs, data)}</form><div id="conf"></div>`,
     onOpen: (m) => { $('[name=workorder_id]', m).onchange = (e) => { const w = wos.find((x) => x.id == e.target.value); if (w) $('[name=title]', m).value = w.title; }; },
     buttons: [...(a.id ? [{ label: 'Delete', cls: 'danger', onClick: async (c) => { await api.del('/api/appointments/' + a.id); c(); reload(); } }] : []),
@@ -48,7 +48,7 @@ route(/^#\/planning(?:\?(.*))?$/, async (query) => {
   };
   const load = async () => {
     const [s, e] = range();
-    [mechs, appts, pool] = await Promise.all([api.get('/api/mechanics'), api.get(`/api/appointments?from=${isoLocal(s)}&to=${isoLocal(e)}`), api.get('/api/workorders?unplanned=1')]);
+    [mechs, appts, pool] = await Promise.all([api.get('/api/employees'), api.get(`/api/appointments?from=${isoLocal(s)}&to=${isoLocal(e)}`), api.get('/api/workorders?unplanned=1')]);
     if (focusWo && !pool.some((w) => w.id == focusWo)) { const w = await api.get('/api/workorders/' + focusWo).catch(() => null); if (w) pool.unshift({ ...w, customer_name: w.customer?.name, object_city: w.object?.city }); }
     $$('[data-v]').forEach((b) => b.classList.toggle('primary', b.dataset.v === planState.view));
     $('#rangeLbl').textContent = planState.view === 'day' ? fmt.dayName(s) : `Week ${weekNo(s)} — ${fmt.date(isoDate(s))} to ${fmt.date(isoDate(addDays(e, -1)))}`;

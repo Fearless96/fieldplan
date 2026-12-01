@@ -385,3 +385,5 @@ label.check:has(input[type=radio]) { display: flex; gap: 8px; align-items: flex-
 .last-line .avatar { width: 20px; height: 20px; font-size: 9px; }
 #m-body .last-line { margin: 0 0 8px; padding: 0 4px; }
 .last-cell b { color: var(--text); font-weight: 600; }
+
+.emp-pick { display: flex; flex-wrap: wrap; gap: 4px 14px; }
