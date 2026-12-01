@@ -227,7 +227,7 @@ function editItem(it, reload) {
 }
 
 // ---------- users & permissions (system administrator only) ----------
-const ROLE_LABEL = { admin: 'System administrator', planner: 'Planner', administration: 'Administration / finance', mechanic: 'Mechanic' };
+const ROLE_LABEL = { admin: 'System administrator', office: 'Allround office worker', planner: 'Planner', administration: 'Administration / finance', calculator: 'Calculator', viewer: 'Viewer (read-only)', mechanic: 'Mechanic' };
 route(/^#\/users$/, async () => {
   if (ME.role !== 'admin') throw new Error('Only the system administrator can manage profiles');
   const el = page('Users & permissions', '<button class="btn primary" id="newU">+ New profile</button>');

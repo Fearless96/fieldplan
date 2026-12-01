@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.0
+- More user roles when adding or editing a person, next to the administrator, planner, administration and mechanic you already had:
+  - Allround office worker — all the everyday office options (work orders, planning, customers, locations, quotations, invoices, prices, measurements, templates, chat and e‑mail); only deleting records and overriding a payment hold stay with the administrator
+  - Calculator — for making quotations and calculations: customers, locations, items and prices, measurements, quotations and templates, but not invoices or editing work orders
+  - Viewer (read‑only) — can open the overview (dashboard, work orders, customers, quotations, invoices, prices, agendas and chat) without changing anything
+- Every office role (including the new ones) can be assigned to a work order and scheduled on the planning board, and is shown with its role
+- Going back to an earlier version keeps working: the new roles are stored in a way older versions can still read, so a rollback never loses or breaks a user
+
 ## 1.12.0
 - Assign any employee to a work order, not only mechanics: planners, administration and the administrator can be assigned too (shown with their role). The same people can be scheduled on the planning board and in the appointment window. Planning someone also assigns them to the work order, exactly as before
 

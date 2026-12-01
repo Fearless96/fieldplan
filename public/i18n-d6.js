@@ -94,6 +94,11 @@ Employee|Medewerker|Empleado|Mitarbeiter|Pracownik|Employé
 Employee *|Medewerker *|Empleado *|Mitarbeiter *|Pracownik *|Employé *
 Employee, start and end are required|Medewerker, begin en einde zijn verplicht|Empleado, inicio y fin son obligatorios|Mitarbeiter, Beginn und Ende sind erforderlich|Pracownik, początek i koniec są wymagane|Employé, début et fin sont obligatoires
 Notes for the employee|Notities voor de medewerker|Notas para el empleado|Notizen für den Mitarbeiter|Notatki dla pracownika|Notes pour l'employé
+Allround office worker|Allround kantoormedewerker|Oficinista polivalente|Allround-Bürokraft|Pracownik biurowy ogólny|Employé de bureau polyvalent
+Calculator|Calculator|Calculista|Kalkulator|Kalkulator|Métreur
+Viewer (read-only)|Kijker (alleen lezen)|Visor (solo lectura)|Betrachter (nur Lesen)|Podgląd (tylko odczyt)|Lecteur (lecture seule)
+Office|Kantoor|Oficina|Büro|Biuro|Bureau
+Viewer|Kijker|Visor|Betrachter|Podgląd|Lecteur
 Sign in|Inloggen|Iniciar sesión|Anmelden|Zaloguj|Se connecter
 Signed in|Ingelogd|Sesión iniciada|Angemeldet|Zalogowano|Connecté
 Signed out|Afgemeld|Sesión cerrada|Abgemeldet|Wylogowano|Déconnecté

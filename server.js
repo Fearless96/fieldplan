@@ -9,7 +9,7 @@ const QRCode = require('qrcode');
 const { db, getSettings, nextNumber, tx, DATA_DIR } = require('./lib/db');
 const bank = require('./lib/bank');
 const render = require('./lib/render');
-const { PERMISSIONS, ROLE_DEFAULTS, effectivePermissions } = require('./lib/permissions');
+const { PERMISSIONS, ROLE_DEFAULTS, OFFICE_ROLES, effectivePermissions } = require('./lib/permissions');
 const runtime = require('./lib/runtime');
 const os = require('os');
 
@@ -22,7 +22,7 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 app.use(express.json({ limit: '15mb' }));
 if (runtime.isPackaged) app.use(runtime.embeddedStatic); else app.use(express.static(path.join(__dirname, 'public')));
 
-const OFFICE = ['admin', 'planner', 'administration'];
+const OFFICE = OFFICE_ROLES; // admin, allround office, planner, administration, calculator, viewer
 const hooks = {}; // filled by modules (automatic emails etc.)
 
 // ---------- helpers ----------

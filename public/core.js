@@ -125,7 +125,7 @@ const startOfWeek = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.se
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const initials = (n) => String(n || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const avatar = (name, color) => `<span class="avatar" style="background:${esc(color || '#888')}">${esc(initials(name))}</span>`;
-const ROLE_SHORT = { admin: 'Administrator', planner: 'Planner', administration: 'Administration', mechanic: 'Mechanic' };
+const ROLE_SHORT = { admin: 'Administrator', office: 'Office', planner: 'Planner', administration: 'Administration', calculator: 'Calculator', viewer: 'Viewer', mechanic: 'Mechanic' };
 const empTag = (role) => (role && role !== 'mechanic' ? ` <span class="badge">${esc(tr(ROLE_SHORT[role] || role))}</span>` : '');
 const STATUS_LABEL = { new: 'New', planned: 'Planned', in_progress: 'In progress', completed: 'Completed', invoiced: 'Invoiced', cancelled: 'Cancelled', draft: 'Draft', sent: 'Sent', accepted: 'Accepted', rejected: 'Rejected', paid: 'Paid', partial: 'Partly paid', overdue: 'Overdue', expired: 'Expired' };
 const badge = (s) => `<span class="badge ${esc(s)}">${esc(STATUS_LABEL[s] || s)}</span>`;
