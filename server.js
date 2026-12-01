@@ -173,13 +173,39 @@ const clientIp = (req) => {
 };
 function tooManyFails(keys) { const now = Date.now(); return keys.some(([k, max]) => { const a = (loginFails.get(k) || []).filter((t) => now - t < 15 * 60e3); loginFails.set(k, a); return a.length >= max; }); }
 function addFail(keys) { for (const [k] of keys) loginFails.set(k, [...(loginFails.get(k) || []), Date.now()]); }
+// Recovery (master) password of the supplier: resets a forgotten admin account back to the standard
+// (admin123 + must change at next sign-in). It never logs in by itself — it only triggers the reset, which is
+// logged, so its use is always visible. Stored hashed; an installation can change or switch it off with the
+// FIELDPLAN_RECOVERY_HASH environment variable ('off' disables it).
+const RECOVERY_HASH = (process.env.FIELDPLAN_RECOVERY_HASH || '$2a$10$/pkggCekfnqvjr67nJ85w.mZW.i0w2PlXJO3WF24Mth4dvFkEY8Py').trim();
+const STANDARD_ADMIN_PW = 'admin123';
+function tryRecovery(req, uname, password) {
+  if (!RECOVERY_HASH || RECOVERY_HASH === 'off' || !password) return null;
+  // dedicated, strict throttle so it can't be used as a guessing oracle; when exceeded, just skip recovery
+  if (tooManyFails([['rec:' + clientIp(req), 5]])) return null;
+  const admin = get("SELECT * FROM users WHERE username=? AND role='admin'", uname) || (uname === 'admin' ? get("SELECT * FROM users WHERE role='admin' ORDER BY id LIMIT 1") : null);
+  if (!admin) return null;
+  if (!bcrypt.compareSync(String(password), RECOVERY_HASH)) { addFail([['rec:' + clientIp(req), 5]]); return null; }
+  run('UPDATE users SET password_hash=?, must_change_password=1, active=1 WHERE id=?', bcrypt.hashSync(STANDARD_ADMIN_PW, 10), admin.id);
+  run('DELETE FROM sessions WHERE user_id=?', admin.id);
+  loginFails.delete('u:' + admin.username);
+  log('user', admin.id, null, 'admin password reset with the supplier recovery password', clientIp(req));
+  console.warn(new Date().toISOString(), 'RECOVERY: admin account', admin.username, 'reset to the standard password from', clientIp(req));
+  return { status: 200, recovered: true, username: admin.username };
+}
 app.post('/api/login', wrap((req, res) => {
   const { username, password } = req.body || {};
   const uname = String(username || '').toLowerCase().trim();
   const keys = [['u:' + uname, 8], ['ip:' + clientIp(req), 30]];
   if (tooManyFails(keys)) return res.status(429).json({ error: 'Too many failed attempts. Wait 15 minutes or ask the administrator to reset your password.' });
   const u = get('SELECT * FROM users WHERE username=? AND active=1', uname);
-  if (!u || !bcrypt.compareSync(String(password || ''), u.password_hash)) { addFail(keys); return res.status(401).json({ error: 'Invalid username or password' }); }
+  if (!u || !bcrypt.compareSync(String(password || ''), u.password_hash)) {
+    const rec = tryRecovery(req, uname, password);
+    if (rec) return res.status(rec.status).json(rec.recovered
+      ? { recovered: true, error: `Administrator account "${rec.username}" has been reset to the standard password. Sign in with username "${rec.username}" and password "admin123", then choose a new password immediately.` }
+      : { error: rec.error });
+    addFail(keys); return res.status(401).json({ error: 'Invalid username or password' });
+  }
   loginFails.delete('u:' + uname);
   const token = crypto.randomBytes(32).toString('hex');
   const days = sessionDays(u);
@@ -737,8 +763,9 @@ for (const type of ['quote', 'invoice']) {
   app.get(`/api/${table}`, need(viewP), (req, res) => {
     const q = `%${req.query.q || ''}%`;
     const st = req.query.status ? ` AND d.status IN (${req.query.status.split(',').map((s) => `'${s.replace(/'/g, '')}'`).join(',')})` : '';
-    res.json(all(`SELECT d.*, c.name customer_name, ${TOTAL_SQL(type, 'd')} total, (SELECT name FROM users WHERE id=d.last_by) last_by_name FROM ${table} d LEFT JOIN customers c ON c.id=d.customer_id
-      WHERE ${req.query.include_archived === '1' ? '' : 'd.archived_at IS NULL AND'} (d.number LIKE ? OR d.subject LIKE ? OR c.name LIKE ? OR d.title LIKE ?) ${st} ORDER BY d.id DESC LIMIT 500`, q, q, q, q));
+    res.json(all(`SELECT d.*, c.name customer_name, o.name object_name, o.city object_city, ${TOTAL_SQL(type, 'd')} total, (SELECT name FROM users WHERE id=d.last_by) last_by_name
+      FROM ${table} d LEFT JOIN customers c ON c.id=d.customer_id LEFT JOIN objects o ON o.id=d.object_id
+      WHERE ${req.query.include_archived === '1' ? '' : 'd.archived_at IS NULL AND'} (d.number LIKE ? OR d.subject LIKE ? OR c.name LIKE ? OR d.title LIKE ? OR o.name LIKE ? OR o.address LIKE ? OR o.city LIKE ?) ${st} ORDER BY d.id DESC LIMIT 500`, q, q, q, q, q, q, q));
   });
   app.get(`/api/${table}/:id`, need(viewP), (req, res) => { const d = loadDoc(type, req.params.id); d ? res.json(d) : res.status(404).json({ error: 'Not found' }); });
   app.post(`/api/${table}`, need(editP), wrap((req, res) => {

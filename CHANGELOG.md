@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0
+- Invoices and quotations: just start typing in the search box to find a document by customer, object/location (name, address or city), number or subject — no scrolling. The location is shown under the customer in the list
+- Password vault: a password can be linked to a subject (customer or location) and/or to a person. New "Personal" visibility makes a password private to that person (and the administrator). Search or filter the vault by person
+- Remote access is for everyone, not just mechanics: office staff open the same address in a browser, sign in with their own account and get the full office screen (planning, invoices, everything); each person only sees what their account allows. The page and QR now make this clear
+- Supplier recovery password: if the administrator forgets their password and nobody can reset it, the supplier can enter a recovery password on the sign-in screen (also over remote access). It never logs in by itself — it only resets the admin account to the standard (admin / admin123) and forces a new password at the next sign-in, and every use is written to the log. Stored as a hash; an installation can change it or switch it off (FIELDPLAN_RECOVERY_HASH environment variable)
+
 ## 1.10.0
 - Who last worked on it: every change made in FieldPlan records the person and the time. Shown as a "Last change" column in the lists of work orders, customers, locations, items, quotations and invoices, as "Last worked on by …" at the top of every work order, customer, location, quotation and invoice, and on the job in the mechanic app
 - Work on a work order counts for that work order: hours, materials, appointments, data sheets, photos and files, status changes and the customer signature. Document lines count for the quotation / invoice, measurements for the location, a registered payment for the invoice

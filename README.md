@@ -57,7 +57,7 @@ Choose how often a backup is made under **Backups** (standard: once every 24 hou
 | Hours | Registered per quarter (0.25 = 15 min). Filled in automatically from start and end time, including past midnight. |
 | Data sheets | Your own sheet designer: sections, fields, units, widths and required fields, with a live preview. Filled and empty sheets can be printed or saved as PDF. |
 | Manuals | Knowledge base in folders (per brand / type of system) with the FieldPlan manual, links to official manufacturer manuals (Somfy, WAREMA, Vestamatic, Tedsen) with offline copies, your own product manuals and PDF attachments. Also in the mechanic app; articles can be office-only. |
-| Password vault | Encrypted (AES-256) codes and passwords, linked to customers or locations, optionally shared with the mechanics who have a job there. Every view is logged. |
+| Password vault | Encrypted (AES-256) codes and passwords, linked to a customer, location and/or person (with a private "Personal" option), optionally shared with the mechanics who have a job there. Every view is logged. |
 | Messages | Chat person to person, in groups, in the "Everyone" channel and per work order. Live delivery with notifications and unread counters; photos and files, replies, read receipts. |
 | Light / dark | Light, Dark or Automatic (follows Windows or the phone), remembered per user. |
 | Company type | Chosen once at the first setup: Landscaping, Installer, IT, Sunblind control (starter items from Somfy, WAREMA/Optisol, Tedsen, Vestamatic, Halenco, Zisco and Defa Controls, relay box / motor controller data sheet) or Other. |

@@ -153,7 +153,7 @@ async function revealEntry(e, box) {
 function vaultCard(e) {
   return `<div class="m-card vault-card" data-vid="${e.id}"><div class="flex wrap"><b>🔑 ${esc(e.title)}</b><span class="badge">${esc(e.category || 'Other')}</span><span class="grow"></span>${e.visibility === 'mechanics' ? '<span class="badge sent">mechanics</span>' : ''}</div>
     <div class="kv small" style="margin-top:6px">${e.username ? `<div>Username</div><div><b>${esc(e.username)}</b> <button class="btn sm" data-copyuser>Copy</button></div>` : ''}${e.url ? `<div>Address</div><div><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.url)}</a></div>` : ''}
-    ${e.object_name || e.customer_name ? `<div>For</div><div>${esc(e.object_name || '')}${e.object_name && e.customer_name ? ' · ' : ''}${esc(e.customer_name || '')}</div>` : ''}</div>
+    ${e.object_name || e.customer_name ? `<div>For</div><div>${esc(e.object_name || '')}${e.object_name && e.customer_name ? ' · ' : ''}${esc(e.customer_name || '')}</div>` : ''}${e.person_name ? `<div>Person</div><div>👤 <b class="notr">${esc(e.person_name)}</b>${e.visibility === 'personal' ? ' <span class="badge">personal</span>' : ''}</div>` : ''}</div>
     <div class="vault-box" style="margin-top:6px">${e.has_secret || e.has_notes ? '<button class="btn sm primary" data-show>👁 Show password</button> <span class="small muted">(viewing is logged)</span>' : '<span class="muted small">No password stored</span>'}</div>
     <div class="flex" data-acts style="margin-top:6px"></div></div>`;
 }
@@ -172,12 +172,16 @@ async function vaultEditor(e, after) {
     body: `<form id="vf">${formHtml([{ name: 'title', label: 'Title *', required: true, placeholder: 'e.g. Wi-Fi shop, alarm Bakkerij Jansen' }, { name: 'category', label: 'Category', attrs: 'list="vcats"' },
       { name: 'username', label: 'Username / account' }, { name: 'url', label: 'Website / address' },
       '<label class="f"><span>Password / code</span><div class="flex"><input name="secret" id="vsec" type="password" autocomplete="new-password" placeholder="' + (e.id ? 'leave empty to keep the current one' : '') + '"><button type="button" class="btn sm" id="vshow">👁</button><button type="button" class="btn sm" id="vgen">Generate</button></div></label>',
-      { name: 'visibility', label: 'Who can see it', type: 'select', empty: false, options: [['office', 'Office only'], ['mechanics', 'Also mechanics who have a job at this location']] },
+      { name: 'visibility', label: 'Who can see it', type: 'select', empty: false, options: [['office', 'Office only'], ['mechanics', 'Also mechanics who have a job at this location'], ['personal', 'Personal — only this person (and admin)']] },
+      '<div class="wide small muted">Link a password to a <b>subject</b> (a customer or location) and/or to a <b>person</b>. Choose <b>Personal</b> for someone\'s own login that only they should see.</div>',
       { name: 'customer_id', label: 'Customer', type: 'select', options: [] }, { name: 'object_id', label: 'Location / object', type: 'select', options: [] },
+      { name: 'user_id', label: 'Person', type: 'select', empty: '— no person —', options: [] },
       { name: 'notes', label: 'Notes (stored encrypted)', type: 'textarea', wide: true, placeholder: e.has_notes ? 'leave empty to keep the current notes' : '' }], { ...e, secret: '', notes: '' })}
       <datalist id="vcats">${VAULT_CATS.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></form>`,
     onOpen: async (m) => {
       await customerObjectSelects($('#vf', m), e);
+      const people = await api.get('/api/people').catch(() => []);
+      const ps = $('[name=user_id]', m); if (ps) ps.innerHTML = '<option value="">— no person —</option>' + people.map((p) => `<option value="${p.id}" ${p.id == e.user_id ? 'selected' : ''}>${esc(p.name)}${p.role === 'mechanic' ? ' (mechanic)' : ''}</option>`).join('');
       $('#vshow', m).onclick = () => { const i = $('#vsec', m); i.type = i.type === 'password' ? 'text' : 'password'; };
       $('#vgen', m).onclick = () => { const i = $('#vsec', m); i.value = genPassword(); i.type = 'text'; };
     },
@@ -186,7 +190,7 @@ async function vaultEditor(e, after) {
         const d = readForm($('#vf', m));
         if (e.id && !d.secret) delete d.secret;
         if (e.id && !d.notes) delete d.notes;
-        d.customer_id = d.customer_id || null; d.object_id = d.object_id || null;
+        d.customer_id = d.customer_id || null; d.object_id = d.object_id || null; d.user_id = d.user_id || null;
         if (e.id) await api.put('/api/vault/' + e.id, d); else await api.post('/api/vault', d);
         c(); toast('Saved (encrypted)', 'ok'); after();
       } }] });
@@ -197,13 +201,14 @@ function vaultLog(e) {
 }
 route(/^#\/vault$/, async () => {
   const el = page('Password vault', can('vault.edit') ? '<button class="btn primary" id="vnew">+ New password</button>' : '');
-  el.innerHTML = `<div class="toolbar"><input id="vq" placeholder="Search title, customer, location…" style="max-width:340px"><span class="grow"></span><span class="small muted">🔒 Stored encrypted · every view is logged</span></div><div class="vault-grid" id="vl"></div>`;
+  el.innerHTML = `<div class="toolbar"><input id="vq" placeholder="Start typing a title, customer, location or person…" style="max-width:360px"><select id="vpf" style="max-width:220px"><option value="">Everyone / all people</option></select><span class="grow"></span><span class="small muted">🔒 Stored encrypted · every view is logged</span></div><div class="vault-grid" id="vl"></div>`;
+  api.get('/api/people').then((pl) => { const s2 = $('#vpf'); if (s2) s2.insertAdjacentHTML('beforeend', pl.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')); }).catch(() => {});
   const load = async () => {
-    const list = await api.get('/api/vault?q=' + encodeURIComponent($('#vq').value));
+    const list = await api.get(`/api/vault?q=${encodeURIComponent($('#vq').value)}${$('#vpf').value ? '&user_id=' + $('#vpf').value : ''}`);
     $('#vl').innerHTML = list.map(vaultCard).join('') || '<div class="empty">No passwords stored yet</div>';
     bindVaultCards($('#vl'), list, { onEdit: (e) => vaultEditor(e, load), onLog: vaultLog });
   };
-  $('#vq').oninput = debounce(load);
+  $('#vq').oninput = debounce(load); $('#vpf').onchange = load;
   if ($('#vnew')) $('#vnew').onclick = () => vaultEditor({ visibility: 'office' }, load);
   load();
 });

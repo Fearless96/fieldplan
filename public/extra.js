@@ -238,11 +238,12 @@ route(/^#\/backups$/, async () => {
 
 // ---------- remote access ----------
 route(/^#\/remote$/, async () => {
-  const el = page('Remote access for mechanics', '');
+  const el = page('Remote access', '');
   const r = await api.get('/api/remote');
   // The settings form is drawn once; only the status panel refreshes, so open dropdowns and typed text are never lost.
-  el.innerHTML = `<div class="grid2"><div class="panel"><h2>How mechanics reach FieldPlan outside the office</h2>
+  el.innerHTML = `<div class="grid2"><div class="panel"><h2>How to reach FieldPlan outside the office</h2>
     <p class="small">FieldPlan runs on your office computer. To use it on 4G/5G or at a customer's Wi-Fi, FieldPlan opens a secure, encrypted connection. No router or firewall settings needed, and nothing to pay. The office computer must be on and FieldPlan running.</p>
+    <p class="small"><b>Everyone</b> can use this address: <b>mechanics</b> get their agenda and work orders, and <b>office staff</b> (planner, administration, administrator) sign in with their own account and get the full office screen — planning, invoices, everything — just as at the office. Each person only sees what their account is allowed to.</p>
     <label class="f"><span>Mode</span><select id="rm"><option value="off" ${r.mode === 'off' ? 'selected' : ''}>Off — only on the office network</option>
       <option value="tailscale" ${r.mode === 'tailscale' ? 'selected' : ''}>Free permanent address via Tailscale (recommended — no domain, no costs)</option>
       <option value="tunnel" ${r.mode === 'tunnel' ? 'selected' : ''}>Permanent address on your own domain via Cloudflare</option>
@@ -259,13 +260,14 @@ route(/^#\/remote$/, async () => {
       <li>Copy the <b>token</b> shown in the install command and paste it below (pasting the whole command is fine too).</li><li>Under <b>Public hostname</b> add e.g. <span class="code">planning.yourcompany.nl</span> → service <span class="code">HTTP</span> → <span class="code">localhost:${location.port || 80}</span>.</li><li>Enter that address below and save.</li></ol>
       <label class="f"><span>Tunnel token ${r.has_token ? '(saved — paste a new one to replace it)' : ''}</span><input id="rt" placeholder="eyJhIjoi…"></label>
       <label class="f"><span>Public address</span><input id="ru" value="${esc(r.public_url)}" placeholder="https://planning.yourcompany.nl"></label></div>
-    <button class="btn primary" id="rs">Save & connect</button></div>
+    <button class="btn primary" id="rs">Save & connect</button>
+    <details class="small" style="margin-top:12px"><summary>Locked out? Supplier recovery</summary><p class="small muted">If the administrator forgets their password and nobody can reset it, the supplier can — over this same remote address — enter the recovery password on the sign-in screen. That does not log in; it only resets the <b>admin</b> account to the standard (username <span class="code">admin</span>, password <span class="code">admin123</span>) and forces a new password at the next sign-in. Every use is written to the log.</p></details></div>
     <div class="panel" id="rstat"></div></div>`;
   const drawStatus = (r) => {
     const box = $('#rstat'); if (!box) return;
     const openLog = box.querySelector('details')?.open;
     box.innerHTML = `<h2>Status</h2><div class="kv"><div>Connection</div><div>${r.mode === 'off' ? 'off' : r.connected ? '<b style="color:var(--ok)">● connected</b>' : r.downloading ? 'downloading connector…' : r.running ? 'connecting…' : '<span style="color:var(--bad)">not connected</span>'}</div>
-      <div>Address for mechanics</div><div>${r.active_url ? `<a href="${esc(r.active_url)}" target="_blank"><b>${esc(r.active_url)}</b></a>` : '—'}</div></div>
+      <div>Address</div><div>${r.active_url ? `<a href="${esc(r.active_url)}" target="_blank"><b>${esc(r.active_url)}</b></a> <button class="btn sm" onclick="copyText('${esc(r.active_url)}','Address copied')">Copy</button>` : '—'}</div></div>${r.active_url ? '<p class="small muted">Open this address in any browser to sign in. Office staff get the full office screen; mechanics get the mechanic app.</p>' : ''}
       ${r.error ? `<div class="hold-banner" style="margin-top:8px">${esc(r.error)}</div>` : ''}
       ${r.action_url ? `<p><a class="btn primary" href="${esc(r.action_url)}" target="_blank" rel="noopener">${esc(r.action_label || 'Open')} ↗</a></p>` : ''}
       ${r.qr ? `<div class="flex" style="margin-top:12px"><img src="${r.qr}" style="width:180px;background:#fff;padding:6px;border-radius:6px"><div class="small">Mechanics scan this QR code with their phone camera, sign in once and choose <b>“Add to Home screen”</b>. FieldPlan then opens like an app, without the browser bar, and stays signed in for ${esc(SETTINGS.session_days_mechanic)} days.</div></div>` : ''}

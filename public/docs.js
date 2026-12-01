@@ -11,14 +11,14 @@ for (const type of ['quote', 'invoice']) {
     const p = qs(query);
     const canCreate = can(`${type}s.edit`);
     const el = page(D.title, canCreate ? `<a class="btn primary" href="${D.href}/new">+ New ${D.one.toLowerCase()}</a>` : '');
-    el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Search number, subject, customer…" style="max-width:320px"><div class="flex wrap" id="st">${[['', 'All'], ...D.statuses.map((s) => [s, STATUS_LABEL[s]])].map(([v, l]) => `<button class="btn sm ${(p.status || '') === v ? 'primary' : ''}" data-s="${v}">${l}</button>`).join('')}</div></div>
+    el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Start typing a number, customer, object or subject…" style="max-width:360px"><div class="flex wrap" id="st">${[['', 'All'], ...D.statuses.map((s) => [s, STATUS_LABEL[s]])].map(([v, l]) => `<button class="btn sm ${(p.status || '') === v ? 'primary' : ''}" data-s="${v}">${l}</button>`).join('')}</div></div>
       <div class="panel flush"><table class="list"><thead><tr><th>Number</th><th>Title</th><th>Date</th><th>Customer</th><th>Subject</th><th>${D.date2Label}</th><th class="r">Total incl. VAT</th>${type === 'invoice' ? '<th class="r">Paid</th>' : ''}<th>Status</th><th>Last change</th></tr></thead><tbody id="tb"></tbody></table></div>`;
     let status = p.status || '';
     const load = async () => {
       const rows = await api.get(`${D.api}?status=${status}&q=${encodeURIComponent($('#q').value)}`);
       const t = todayIso();
       $('#tb').innerHTML = rows.map((d) => { const overdue = type === 'invoice' && ['sent', 'partial'].includes(d.status) && d.due_date < t;
-        return `<tr class="click" onclick="go('${D.href}/${d.id}')"><td><b>${esc(d.number)}</b></td><td>${esc(d.title || '')}</td><td>${fmt.date(d[D.date])}</td><td>${esc(d.customer_name)}</td><td>${esc(d.subject)}</td><td>${fmt.date(d[D.date2])}</td><td class="r">${fmt.money(d.total)}</td>${type === 'invoice' ? `<td class="r">${fmt.money(d.paid_amount)}</td>` : ''}<td>${badge(overdue ? 'overdue' : d.status)}</td>${lastCell(d)}</tr>`; }).join('') || '<tr><td colspan="10" class="empty">Nothing found</td></tr>';
+        return `<tr class="click" onclick="go('${D.href}/${d.id}')"><td><b>${esc(d.number)}</b></td><td>${esc(d.title || '')}</td><td>${fmt.date(d[D.date])}</td><td>${esc(d.customer_name)}${d.object_name ? `<div class="small muted">${esc(d.object_name)}${d.object_city ? ' · ' + esc(d.object_city) : ''}</div>` : ''}</td><td>${esc(d.subject)}</td><td>${fmt.date(d[D.date2])}</td><td class="r">${fmt.money(d.total)}</td>${type === 'invoice' ? `<td class="r">${fmt.money(d.paid_amount)}</td>` : ''}<td>${badge(overdue ? 'overdue' : d.status)}</td>${lastCell(d)}</tr>`; }).join('') || '<tr><td colspan="10" class="empty">Nothing found</td></tr>';
     };
     $$('#st button').forEach((b) => (b.onclick = () => { status = b.dataset.s; $$('#st button').forEach((x) => x.classList.toggle('primary', x === b)); load(); }));
     $('#q').oninput = debounce(load); load();

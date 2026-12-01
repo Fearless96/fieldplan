@@ -213,7 +213,11 @@ function renderLogin(message = '') {
   fetch('/api/version').then((r) => r.json()).then((v) => { if (v.demo) $('#demoHint')?.classList.remove('hidden'); if (v.language) adoptLang(v.language); }).catch(() => {});
   $('#lf').onsubmit = async (e) => {
     e.preventDefault();
-    try { await api('POST', '/api/login', readForm(e.target), { noRedirect: true }); ME = await api.get('/api/me'); adoptUserTheme(); SETTINGS = await api.get('/api/settings'); adoptLang(); location.hash = ''; router(); if (ME.must_change_password) forcePasswordChange(); } catch (err) { fail(err); }
+    try {
+      const r = await api('POST', '/api/login', readForm(e.target), { noRedirect: true });
+      if (r && r.recovered) { modal({ title: 'Administrator password reset', body: `<p>${esc(r.error)}</p>`, buttons: [{ label: 'OK', cls: 'primary' }] }); e.target.reset(); return; }
+      ME = await api.get('/api/me'); adoptUserTheme(); SETTINGS = await api.get('/api/settings'); adoptLang(); location.hash = ''; router(); if (ME.must_change_password) forcePasswordChange();
+    } catch (err) { fail(err); }
   };
 }
 async function logout() { await api.post('/api/logout').catch(() => {}); ME = null; renderLogin(); }
