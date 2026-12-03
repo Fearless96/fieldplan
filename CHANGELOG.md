@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.15.0
+- Pop-out windows: every office screen now has a **⧉ Pop out** button in the top-right. It opens that screen — your e-mail, the planning board, a work order, anything — in its own separate window with no menu around it, so you can drag it to a second monitor and keep working in the main window. In the desktop app it opens a real second window on the same login; in a browser it opens a second window. Open as many as you like, each on a different screen
+
 ## 1.14.0
 - Import items and inventory from a simple text file: one item per line (or separated by commas), with an optional number after each item for the stock amount — e.g. `Screws 4x40, 250`. On the inventory screen the number is booked as a stock count; on the item database it quickly adds items. Existing items (matched by name) are updated, not duplicated. Buttons: “Import list (.txt)” on the item database and “Import stock (.txt)” on inventory
 - Planner note on the agenda: next to the normal notes for the employee, the planner can add a separate, important note on an appointment and tick whether the mechanic may see it. Office-only notes are hidden from the mechanic app and the mechanic’s agenda; shared notes show with a 📌 marker. A 📌 also appears on the planning board

@@ -7,6 +7,19 @@ const nl2br = (s) => esc(s).replace(/\n/g, '<br>');
 let ME = null, SETTINGS = {};
 const can = (...keys) => !!ME && keys.some((k) => (ME.perms || []).includes(k));
 
+// Pop-out windows: open the current (or a given) view in a separate, chrome-less window so it can be
+// placed on a second monitor (e.g. e-mail or the planning board). In the desktop app this opens a real
+// second window on the same login; in a browser it opens a second window/tab.
+const IS_POPOUT = (() => { try { return new URLSearchParams(location.search).get('popout') === '1'; } catch { return false; } })();
+if (IS_POPOUT) { document.documentElement.classList.add('popout'); try { document.body && document.body.classList.add('popout'); } catch {} }
+function popOut(hash) {
+  hash = hash || location.hash || '#/';
+  const name = 'fp_' + hash.replace(/[^\w]/g, '_');
+  const url = location.origin + location.pathname + '?popout=1' + hash;
+  const w = window.open(url, name, 'width=1200,height=850,menubar=no,toolbar=no,location=no');
+  if (w) { try { w.focus(); } catch {} } else { toast(tr('Allow pop-up windows to open a second window'), 'error'); }
+}
+
 async function api(method, url, body, opts = {}) {
   const init = { method, headers: {}, credentials: 'same-origin' };
   if (body instanceof FormData) init.body = body;
@@ -272,7 +285,8 @@ function highlightNav() {
   $('#sidebar')?.classList.remove('open');
 }
 function page(title, actions = '', crumb = '') {
-  $('#main').innerHTML = `${crumb ? `<div class="crumb">${crumb}</div>` : ''}<div class="page-head"><h1>${title}<button type="button" class="info-btn" title="Information about this page" onclick="showHelp()">i</button></h1><div class="actions">${actions}</div></div><div id="pc"></div>`;
+  const popBtn = IS_POPOUT ? '' : `<button type="button" class="btn sm pop-btn" title="Open this in a separate window — handy for a second monitor" onclick="popOut()">⧉ <span class="pop-lbl">Pop out</span></button>`;
+  $('#main').innerHTML = `${crumb ? `<div class="crumb">${crumb}</div>` : ''}<div class="page-head"><h1>${title}<button type="button" class="info-btn" title="Information about this page" onclick="showHelp()">i</button></h1><div class="actions">${actions}${popBtn}</div></div><div id="pc"></div>`;
   $('#main').scrollTop = 0;
   return $('#pc');
 }

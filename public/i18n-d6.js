@@ -193,3 +193,9 @@ Open|Openen|Abrir|Öffnen|Otwórz|Ouvrir
 Open FieldPlan here|Open FieldPlan hier|Abre FieldPlan aquí|FieldPlan hier öffnen|Otwórz FieldPlan tutaj|Ouvrir FieldPlan ici
 Link copied|Link gekopieerd|Enlace copiado|Link kopiert|Link skopiowany|Lien copié
 `);
+
+/* FieldPlan translations (8): pop-out windows. EN|NL|ES|DE|PL|FR */
+I18N_ADD(`
+Pop out|Los venster|Ventana aparte|Abdocken|Osobne okno|Fenêtre séparée
+Allow pop-up windows to open a second window|Sta pop-upvensters toe om een tweede venster te openen|Permite las ventanas emergentes para abrir una segunda ventana|Pop-ups erlauben, um ein zweites Fenster zu öffnen|Zezwól na wyskakujące okna, aby otworzyć drugie okno|Autorisez les fenêtres pop-up pour ouvrir une seconde fenêtre
+`);
