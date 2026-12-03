@@ -199,3 +199,10 @@ I18N_ADD(`
 Pop out|Los venster|Ventana aparte|Abdocken|Osobne okno|Fenêtre séparée
 Allow pop-up windows to open a second window|Sta pop-upvensters toe om een tweede venster te openen|Permite las ventanas emergentes para abrir una segunda ventana|Pop-ups erlauben, um ein zweites Fenster zu öffnen|Zezwól na wyskakujące okna, aby otworzyć drugie okno|Autorisez les fenêtres pop-up pour ouvrir une seconde fenêtre
 `);
+
+/* FieldPlan translations (9): page refresh. EN|NL|ES|DE|PL|FR */
+I18N_ADD(`
+Refresh|Vernieuwen|Actualizar|Aktualisieren|Odśwież|Actualiser
+Page refreshed|Pagina vernieuwd|Página actualizada|Seite aktualisiert|Strona odświeżona|Page actualisée
+Refresh — reload all information on this page|Vernieuwen — alle informatie op deze pagina opnieuw laden|Actualizar — recarga toda la información de esta página|Aktualisieren — alle Informationen auf dieser Seite neu laden|Odśwież — wczytaj ponownie wszystkie informacje na tej stronie|Actualiser — recharger toutes les informations de cette page
+`);

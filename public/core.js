@@ -19,6 +19,21 @@ function popOut(hash) {
   const w = window.open(url, name, 'width=1200,height=850,menubar=no,toolbar=no,location=no');
   if (w) { try { w.focus(); } catch {} } else { toast(tr('Allow pop-up windows to open a second window'), 'error'); }
 }
+// Refresh the current view: re-run the current route so all data on the page is fetched again. Works in any
+// window, including pop-outs. Lighter than a full browser reload and keeps you on the same screen.
+let _refreshing = false;
+async function refreshPage() {
+  if (_refreshing || !ME) return;
+  _refreshing = true;
+  const btn = $('.refresh-btn'); btn && btn.classList.add('spin');
+  const started = Date.now();
+  try { await router(); toast(tr('Page refreshed'), 'ok'); }
+  catch (e) { fail(e); }
+  finally {
+    // keep the spin visible briefly so a fast refresh is still noticeable
+    setTimeout(() => { _refreshing = false; const b = $('.refresh-btn'); b && b.classList.remove('spin'); }, Math.max(0, 300 - (Date.now() - started)));
+  }
+}
 
 async function api(method, url, body, opts = {}) {
   const init = { method, headers: {}, credentials: 'same-origin' };
@@ -286,7 +301,8 @@ function highlightNav() {
 }
 function page(title, actions = '', crumb = '') {
   const popBtn = IS_POPOUT ? '' : `<button type="button" class="btn sm pop-btn" title="Open this in a separate window — handy for a second monitor" onclick="popOut()">⧉ <span class="pop-lbl">Pop out</span></button>`;
-  $('#main').innerHTML = `${crumb ? `<div class="crumb">${crumb}</div>` : ''}<div class="page-head"><h1>${title}<button type="button" class="info-btn" title="Information about this page" onclick="showHelp()">i</button></h1><div class="actions">${actions}${popBtn}</div></div><div id="pc"></div>`;
+  const refreshBtn = `<button type="button" class="btn sm refresh-btn" title="Refresh — reload all information on this page" onclick="refreshPage()"><span class="refresh-ico">↻</span> <span class="pop-lbl">Refresh</span></button>`;
+  $('#main').innerHTML = `${crumb ? `<div class="crumb">${crumb}</div>` : ''}<div class="page-head"><h1>${title}<button type="button" class="info-btn" title="Information about this page" onclick="showHelp()">i</button></h1><div class="actions">${actions}${refreshBtn}${popBtn}</div></div><div id="pc"></div>`;
   $('#main').scrollTop = 0;
   return $('#pc');
 }

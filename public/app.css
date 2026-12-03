@@ -391,8 +391,11 @@ tr.row-low td { background: rgba(217,138,28,.07); }
 .popout .shell { grid-template-columns: 1fr; grid-template-rows: 1fr; }
 .popout .topbar, .popout .sidebar { display: none; }
 .popout .main { grid-column: 1; grid-row: 1; }
-.pop-btn { opacity: .85; }
-@media (max-width: 680px) { .pop-btn .pop-lbl { display: none; } }
+.pop-btn, .refresh-btn { opacity: .85; }
+.refresh-btn .refresh-ico { display: inline-block; }
+.refresh-btn.spin .refresh-ico { animation: fp-spin .6s linear infinite; }
+@keyframes fp-spin { to { transform: rotate(360deg); } }
+@media (max-width: 680px) { .pop-btn .pop-lbl, .refresh-btn .pop-lbl { display: none; } }
 .min-btn { font-weight: 700; }
 
 /* ---- v1.7: several email addresses ---- */

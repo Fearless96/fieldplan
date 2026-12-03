@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.16.0
+- Refresh button on every screen: a **↻ Refresh** button in the top-right reloads all the information on the page you are looking at — in any window, including a popped-out window on a second monitor. It re-fetches the data without a full restart, so you stay on the same screen and see the latest figures, appointments, messages or statuses straight away
+
 ## 1.15.0
 - Pop-out windows: every office screen now has a **⧉ Pop out** button in the top-right. It opens that screen — your e-mail, the planning board, a work order, anything — in its own separate window with no menu around it, so you can drag it to a second monitor and keep working in the main window. In the desktop app it opens a real second window on the same login; in a browser it opens a second window. Open as many as you like, each on a different screen
 
