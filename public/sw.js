@@ -1,6 +1,6 @@
 /* FieldPlan service worker: app works as an installed phone app and the agenda/work orders stay readable without connection */
-const VERSION = 'fp-v18';
-const SHELL = ['/', '/index.html', '/app.css', '/core.js', '/i18n.js', '/i18n-d1.js', '/i18n-d2.js', '/i18n-d3.js', '/i18n-d4.js', '/i18n-d5.js', '/i18n-d6.js', '/office.js', '/workorders.js', '/planning.js', '/docs.js', '/mechanic.js', '/extra.js', '/offline.js', '/desktop.js', '/knowledge.js', '/chat.js', '/setup-ui.js', '/help.js', '/mail.js', '/dunning-ui.js', '/custforms-ui.js', '/archive-ui.js', '/inventory-ui.js', '/lastchange-ui.js', '/icon.svg', '/icon-192.png', '/manifest.json'];
+const VERSION = 'fp-v19';
+const SHELL = ['/', '/index.html', '/app.css', '/core.js', '/i18n.js', '/i18n-d1.js', '/i18n-d2.js', '/i18n-d3.js', '/i18n-d4.js', '/i18n-d5.js', '/i18n-d6.js', '/office.js', '/workorders.js', '/planning.js', '/docs.js', '/mechanic.js', '/extra.js', '/offline.js', '/desktop.js', '/knowledge.js', '/chat.js', '/setup-ui.js', '/help.js', '/mail.js', '/dunning-ui.js', '/custforms-ui.js', '/archive-ui.js', '/inventory-ui.js', '/outline-ui.js', '/lastchange-ui.js', '/icon.svg', '/icon-192.png', '/manifest.json'];
 const API_CACHE = 'fp-api';
 const CACHEABLE_API = [/^\/api\/me$/, /^\/api\/settings$/, /^\/api\/appointments/, /^\/api\/workorders(\/\d+)?(\?.*)?$/, /^\/api\/measurement-forms/, /^\/api\/objects\/\d+\/(history|measurements)$/, /^\/api\/items/, /^\/api\/mechanics$/, /^\/api\/manuals/, /^\/api\/manual-folders$/];
 

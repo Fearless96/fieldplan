@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.0
+- Import items and inventory from a simple text file: one item per line (or separated by commas), with an optional number after each item for the stock amount — e.g. `Screws 4x40, 250`. On the inventory screen the number is booked as a stock count; on the item database it quickly adds items. Existing items (matched by name) are updated, not duplicated. Buttons: “Import list (.txt)” on the item database and “Import stock (.txt)” on inventory
+- Planner note on the agenda: next to the normal notes for the employee, the planner can add a separate, important note on an appointment and tick whether the mechanic may see it. Office-only notes are hidden from the mechanic app and the mechanic’s agenda; shared notes show with a 📌 marker. A 📌 also appears on the planning board
+- Bank portal in Sales & Finance: open your bank’s own secure online-banking login straight from the Bank screen. Pick your bank (ING, Rabobank, ABN AMRO, SNS, Knab, bunq, Triodos, KBC, Belfius, Revolut and more) or paste your own link. FieldPlan never stores or sees your bank username or password — you always sign in on the bank’s own website
+- Building outline from a screenshot: on a location, under “Attachments & drawings”, turn a screenshot or photo (an aerial map, a façade photo or a floor plan) into a clean building outline, then drop labelled markers on it (main entrance, controller, relay cabinet, wind/sun/rain/temperature sensors, service switch). Save it to the location or download it. Works offline, no external services
+- New built-in data sheet “Object registration (sunscreen automation)”: a full commissioning registration (controller check and three sensor zones with the complete wind, wind-direction, sun, season, time-block, rain, frost and temperature settings, plus findings). Fill it in on the phone and print it or save it as PDF via the data sheet layout
+- Remote access: next to the QR code there is now the connection link in full — click to open, copy it, or send it (phone share sheet, or an email draft) so you can hand it to a mechanic
+
 ## 1.13.0
 - More user roles when adding or editing a person, next to the administrator, planner, administration and mechanic you already had:
   - Allround office worker — all the everyday office options (work orders, planning, customers, locations, quotations, invoices, prices, measurements, templates, chat and e‑mail); only deleting records and overriding a payment hold stay with the administrator

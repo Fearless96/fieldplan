@@ -156,7 +156,14 @@ route(/^#\/objects\/(\d+)$/, async (id) => {
         ${o.notes ? `<div class="panel"><h2>Notes</h2>${nl2br(o.notes)}</div>` : ''}</div></div>`;
     }
     if (k === 'hist') { tc.innerHTML = '<div class="panel" id="hp">Loading…</div>'; $('#hp').innerHTML = historyHtml(await api.get(`/api/objects/${o.id}/history`)); }
-    if (k === 'att') { tc.innerHTML = '<div class="panel" id="ap"></div>'; attachmentsPanel($('#ap'), 'object', o.id); }
+    if (k === 'att') {
+      tc.innerHTML = `${can('objects.edit') || can('measurements.edit') ? '<div style="margin-bottom:10px"><button class="btn primary" id="olBtn">🏢 Building outline from a screenshot</button></div>' : ''}<div class="panel" id="ap"></div>`;
+      attachmentsPanel($('#ap'), 'object', o.id);
+      if ($('#olBtn')) $('#olBtn').onclick = () => buildingOutlineTool({ title: `Building outline — ${o.name}`, onSave: async (blob) => {
+        const file = new File([blob], `building-outline-${Date.now()}.png`, { type: 'image/png' });
+        await uploadFiles('object', o.id, [file], 'photo'); toast('Saved to this location', 'ok'); show('att');
+      } });
+    }
     if (k === 'vault') {
       const load = async () => {
         const list = await api.get('/api/vault?object_id=' + o.id);
@@ -180,7 +187,7 @@ route(/^#\/objects\/(\d+)$/, async (id) => {
 
 // ---------- item database ----------
 route(/^#\/items$/, async () => {
-  const el = page('Item database', `<button class="btn" id="imp" data-perm="items.edit">Import CSV</button><button class="btn" id="exp">Export CSV</button><button class="btn primary" id="newI" data-perm="items.edit">+ New item</button>`);
+  const el = page('Item database', `<button class="btn" id="impTxt" data-perm="items.edit">Import list (.txt)</button><button class="btn" id="imp" data-perm="items.edit">Import CSV</button><button class="btn" id="exp">Export CSV</button><button class="btn primary" id="newI" data-perm="items.edit">+ New item</button>`);
   el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Search code, name, EAN…" style="max-width:300px"><select id="cat" style="max-width:200px"><option value="">All categories</option>${list(SETTINGS.item_categories).map((c) => `<option>${esc(c)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" id="inact"> show inactive</label><span class="muted small grow r">Categories and extra fields can be customized under Settings.</span></div>
     <div class="panel flush"><table class="list"><thead><tr><th>★</th><th>Code</th><th>Name</th><th>Category</th><th>Unit</th><th class="r">Cost</th><th class="r">Sales price</th><th class="r">VAT</th><th class="r">Stock</th><th>Supplier</th><th>Last change</th></tr></thead><tbody id="tb"></tbody></table></div>`;
@@ -193,6 +200,7 @@ route(/^#\/items$/, async () => {
   const load = async () => { rows = await api.get(`/api/items?all=${$('#inact').checked ? 1 : 0}&q=` + encodeURIComponent($('#q').value)); draw(); };
   $('#q').oninput = debounce(load); $('#cat').onchange = draw; $('#inact').onchange = load;
   $('#newI').onclick = () => editItem({ vat_rate: Number(SETTINGS.default_vat), unit: 'pcs', active: 1 }, load);
+  $('#impTxt').onclick = () => textImportDialog({ stock: false, reload: load });
   $('#imp').onclick = () => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.csv,text/csv';
     inp.onchange = async () => {

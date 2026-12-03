@@ -130,3 +130,66 @@ I18N_PATTERNS.push(
   [/^Install (\d+\.\d+\.\d+) here$/, { nl: 'Installeer $1 hier', es: 'Instalar $1 aquí', de: '$1 hier installieren', pl: 'Zainstaluj $1 tutaj', fr: 'Installer $1 ici' }],
   [/^(.+): FieldPlan no longer sends from it or reads replies in it\. Emails sent earlier stay in the history\.$/, { nl: '$1: FieldPlan verstuurt er niet meer vanaf en leest er geen antwoorden meer in. Eerder verstuurde e-mails blijven in de historie.', es: '$1: FieldPlan ya no envía desde ella ni lee respuestas. Los correos anteriores siguen en el historial.', de: '$1: FieldPlan sendet nicht mehr davon und liest keine Antworten mehr. Frühere E-Mails bleiben im Verlauf.', pl: '$1: FieldPlan nie wysyła już z niego ani nie czyta odpowiedzi. Wcześniejsze wiadomości zostają w historii.', fr: "$1 : FieldPlan n'envoie plus depuis cette adresse et n'y lit plus les réponses. Les e-mails envoyés restent dans l'historique." }]
 );
+
+/* FieldPlan translations (7): .txt import, planner note, bank portal, building outline, remote link.
+   English | Dutch | Spanish | German | Polish | French */
+I18N_ADD(`
+Import list (.txt)|Lijst importeren (.txt)|Importar lista (.txt)|Liste importieren (.txt)|Importuj listę (.txt)|Importer une liste (.txt)
+Import stock (.txt)|Voorraad importeren (.txt)|Importar stock (.txt)|Bestand importieren (.txt)|Importuj stan (.txt)|Importer le stock (.txt)
+Import items from a text file|Artikelen importeren uit een tekstbestand|Importar artículos desde un archivo de texto|Artikel aus einer Textdatei importieren|Importuj artykuły z pliku tekstowego|Importer des articles depuis un fichier texte
+Import stock from a text file|Voorraad importeren uit een tekstbestand|Importar stock desde un archivo de texto|Bestand aus einer Textdatei importieren|Importuj stan z pliku tekstowego|Importer le stock depuis un fichier texte
+Add or adjust stock in one go. Put one item per line (or separate them with commas). A number after the item is its stock amount — it is booked as a stock count. Unknown items are created.|Voorraad in één keer toevoegen of bijwerken. Zet één artikel per regel (of gescheiden door komma's). Een getal achter het artikel is de voorraad — dit wordt als telling geboekt. Onbekende artikelen worden aangemaakt.|Añade o ajusta el stock de una vez. Un artículo por línea (o separados por comas). Un número tras el artículo es su stock, registrado como recuento. Los artículos desconocidos se crean.|Bestand in einem Schritt hinzufügen oder anpassen. Ein Artikel pro Zeile (oder durch Kommas getrennt). Eine Zahl nach dem Artikel ist der Bestand — als Zählung gebucht. Unbekannte Artikel werden angelegt.|Dodaj lub skoryguj stan za jednym razem. Jeden artykuł w wierszu (lub oddzielone przecinkami). Liczba po artykule to jego stan — księgowana jako inwentaryzacja. Nieznane artykuły są tworzone.|Ajoutez ou ajustez le stock en une fois. Un article par ligne (ou séparés par des virgules). Un nombre après l'article correspond à son stock, enregistré comme inventaire. Les articles inconnus sont créés.
+Add items in one go. Put one item per line (or separate them with commas). A number after an item is taken as its stock amount. Items that already exist (by name) are kept, not duplicated.|Artikelen in één keer toevoegen. Zet één artikel per regel (of gescheiden door komma's). Een getal achter een artikel wordt als voorraad genomen. Bestaande artikelen (op naam) blijven behouden, niet gedupliceerd.|Añade artículos de una vez. Un artículo por línea (o separados por comas). Un número tras un artículo se toma como su stock. Los artículos existentes (por nombre) se mantienen, no se duplican.|Artikel in einem Schritt hinzufügen. Ein Artikel pro Zeile (oder durch Kommas getrennt). Eine Zahl nach einem Artikel gilt als Bestand. Vorhandene Artikel (nach Name) bleiben erhalten, keine Duplikate.|Dodaj artykuły za jednym razem. Jeden artykuł w wierszu (lub oddzielone przecinkami). Liczba po artykule jest traktowana jako stan. Istniejące artykuły (wg nazwy) są zachowywane, bez duplikatów.|Ajoutez des articles en une fois. Un article par ligne (ou séparés par des virgules). Un nombre après un article est pris comme stock. Les articles existants (par nom) sont conservés, sans doublon.
+Paste some items or choose a file first|Plak eerst artikelen of kies een bestand|Pega artículos o elige un archivo primero|Zuerst Artikel einfügen oder eine Datei wählen|Najpierw wklej artykuły lub wybierz plik|Collez des articles ou choisissez un fichier d'abord
+new|nieuw|nuevos|neu|nowe|nouveaux
+updated|bijgewerkt|actualizados|aktualisiert|zaktualizowane|mis à jour
+with stock|met voorraad|con stock|mit Bestand|ze stanem|avec stock
+office only|alleen kantoor|solo oficina|nur Büro|tylko biuro|bureau uniquement
+Bank portal|Bankportaal|Portal bancario|Bankportal|Portal bankowy|Portail bancaire
+Set bank|Bank instellen|Configurar banco|Bank einstellen|Ustaw bank|Définir la banque
+Set up bank portal|Bankportaal instellen|Configurar portal bancario|Bankportal einrichten|Skonfiguruj portal bankowy|Configurer le portail bancaire
+Sign in to|Inloggen bij|Iniciar sesión en|Anmelden bei|Zaloguj się do|Se connecter à
+your bank|je bank|tu banco|Ihrer Bank|swojego banku|votre banque
+Opens your bank’s own secure website in a new tab. FieldPlan never sees your bank login.|Opent de eigen beveiligde website van je bank in een nieuw tabblad. FieldPlan ziet je bankgegevens nooit.|Abre el sitio seguro de tu banco en una pestaña nueva. FieldPlan nunca ve tus datos bancarios.|Öffnet die sichere Website Ihrer Bank in einem neuen Tab. FieldPlan sieht Ihre Bank-Anmeldung nie.|Otwiera bezpieczną stronę banku w nowej karcie. FieldPlan nigdy nie widzi danych logowania do banku.|Ouvre le site sécurisé de votre banque dans un nouvel onglet. FieldPlan ne voit jamais vos identifiants bancaires.
+No bank portal set yet. Add a link to your online banking to sign in straight from here.|Nog geen bankportaal ingesteld. Voeg een link naar je internetbankieren toe om hiervandaan in te loggen.|Aún no hay portal bancario. Añade un enlace a tu banca online para iniciar sesión desde aquí.|Noch kein Bankportal eingerichtet. Fügen Sie einen Link zu Ihrem Online-Banking hinzu, um sich von hier anzumelden.|Nie ustawiono portalu bankowego. Dodaj link do bankowości internetowej, aby logować się stąd.|Aucun portail bancaire défini. Ajoutez un lien vers votre banque en ligne pour vous connecter d'ici.
+Pick your bank or paste the web address of your online banking. The button opens the bank’s own secure login page in a new tab — you sign in there. FieldPlan does not store or see your bank username or password.|Kies je bank of plak het webadres van je internetbankieren. De knop opent de beveiligde inlogpagina van de bank in een nieuw tabblad — daar log je in. FieldPlan bewaart of ziet je bankgebruikersnaam of -wachtwoord niet.|Elige tu banco o pega la dirección de tu banca online. El botón abre la página segura del banco en una pestaña nueva; inicias sesión allí. FieldPlan no guarda ni ve tu usuario o contraseña del banco.|Wählen Sie Ihre Bank oder fügen Sie die Adresse Ihres Online-Bankings ein. Die Schaltfläche öffnet die sichere Login-Seite der Bank in einem neuen Tab — dort melden Sie sich an. FieldPlan speichert oder sieht Ihre Bank-Zugangsdaten nicht.|Wybierz bank lub wklej adres bankowości internetowej. Przycisk otwiera bezpieczną stronę logowania banku w nowej karcie — tam się logujesz. FieldPlan nie zapisuje ani nie widzi loginu i hasła do banku.|Choisissez votre banque ou collez l'adresse de votre banque en ligne. Le bouton ouvre la page de connexion sécurisée de la banque dans un nouvel onglet — vous vous y connectez. FieldPlan ne stocke ni ne voit vos identifiants bancaires.
+choose a bank|kies een bank|elige un banco|Bank wählen|wybierz bank|choisir une banque
+Other / custom…|Anders / aangepast…|Otro / personalizado…|Andere / benutzerdefiniert…|Inny / własny…|Autre / personnalisé…
+Login web address|Inlogadres (web)|Dirección web de acceso|Login-Webadresse|Adres logowania (web)|Adresse web de connexion
+Name shown on the button|Naam op de knop|Nombre en el botón|Name auf der Schaltfläche|Nazwa na przycisku|Nom affiché sur le bouton
+Building outline|Gebouwomtrek|Contorno del edificio|Gebäudeumriss|Zarys budynku|Contour du bâtiment
+Drop a screenshot or photo here|Sleep hier een schermafbeelding of foto|Arrastra aquí una captura o foto|Screenshot oder Foto hierher ziehen|Przeciągnij tu zrzut ekranu lub zdjęcie|Déposez ici une capture ou une photo
+an aerial map, a façade photo or a floor plan — or click to choose, or paste with Ctrl+V|een luchtfoto, gevelfoto of plattegrond — of klik om te kiezen, of plak met Ctrl+V|un mapa aéreo, una foto de fachada o un plano — o haz clic para elegir, o pega con Ctrl+V|eine Luftaufnahme, ein Fassadenfoto oder ein Grundriss — oder klicken zum Wählen, oder mit Strg+V einfügen|zdjęcie lotnicze, zdjęcie elewacji lub rzut — albo kliknij, aby wybrać, lub wklej Ctrl+V|une vue aérienne, une photo de façade ou un plan — ou cliquez pour choisir, ou collez avec Ctrl+V
+Outline detail|Detail van de omtrek|Detalle del contorno|Umriss-Detail|Szczegółowość zarysu|Détail du contour
+Line thickness|Lijndikte|Grosor de línea|Linienstärke|Grubość linii|Épaisseur du trait
+Show original photo faintly behind|Originele foto vaag op de achtergrond tonen|Mostrar la foto original tenue detrás|Originalfoto schwach im Hintergrund zeigen|Pokaż oryginalne zdjęcie słabo w tle|Afficher la photo d'origine en filigrane
+Pick a label, then click the drawing to place it. Click a pin to remove it, drag to move.|Kies een label en klik op de tekening om het te plaatsen. Klik op een speld om te verwijderen, sleep om te verplaatsen.|Elige una etiqueta y haz clic en el dibujo para colocarla. Haz clic en un pin para quitarlo, arrastra para moverlo.|Label wählen, dann in die Zeichnung klicken zum Platzieren. Pin anklicken zum Entfernen, ziehen zum Verschieben.|Wybierz etykietę i kliknij rysunek, aby ją umieścić. Kliknij pinezkę, aby usunąć, przeciągnij, aby przesunąć.|Choisissez une étiquette puis cliquez sur le dessin pour la placer. Cliquez sur un repère pour le retirer, glissez pour le déplacer.
+Remove last|Laatste verwijderen|Quitar último|Letzten entfernen|Usuń ostatni|Retirer le dernier
+Clear labels|Labels wissen|Borrar etiquetas|Labels löschen|Wyczyść etykiety|Effacer les étiquettes
+New image|Nieuwe afbeelding|Nueva imagen|Neues Bild|Nowy obraz|Nouvelle image
+Save to location|Opslaan bij locatie|Guardar en la ubicación|Beim Standort speichern|Zapisz w lokalizacji|Enregistrer dans le lieu
+Download|Downloaden|Descargar|Herunterladen|Pobierz|Télécharger
+Add a screenshot first|Voeg eerst een schermafbeelding toe|Añade una captura primero|Zuerst einen Screenshot hinzufügen|Najpierw dodaj zrzut ekranu|Ajoutez d'abord une capture
+Pick a label on the right first|Kies eerst een label rechts|Elige primero una etiqueta a la derecha|Zuerst rechts ein Label wählen|Najpierw wybierz etykietę po prawej|Choisissez d'abord une étiquette à droite
+Please choose an image file|Kies een afbeeldingsbestand|Elige un archivo de imagen|Bitte eine Bilddatei wählen|Wybierz plik obrazu|Veuillez choisir un fichier image
+Could not read that image|Kon die afbeelding niet lezen|No se pudo leer la imagen|Dieses Bild konnte nicht gelesen werden|Nie można odczytać obrazu|Impossible de lire cette image
+Legend|Legenda|Leyenda|Legende|Legenda|Légende
+Main entrance|Hoofdingang|Entrada principal|Haupteingang|Wejście główne|Entrée principale
+Controller (automaat)|Besturing (automaat)|Controlador (automat)|Steuerung (Automat)|Sterownik (automat)|Automate (contrôleur)
+Relay cabinet (RK)|Relaiskast (RK)|Armario de relés (RK)|Relaisschrank (RK)|Szafa przekaźnikowa (RK)|Armoire relais (RK)
+Wind sensor|Windsensor|Sensor de viento|Windsensor|Czujnik wiatru|Capteur de vent
+Sun cells|Zonnecellen|Células solares|Sonnenzellen|Czujniki słoneczne|Cellules solaires
+Rain sensor|Regensensor|Sensor de lluvia|Regensensor|Czujnik deszczu|Capteur de pluie
+Temperature|Temperatuur|Temperatura|Temperatur|Temperatura|Température
+Service switch|Serviceschakelaar|Interruptor de servicio|Serviceschalter|Wyłącznik serwisowy|Interrupteur de service
+Roof access|Daktoegang|Acceso a la azotea|Dachzugang|Dostęp na dach|Accès au toit
+Other|Overig|Otro|Sonstiges|Inne|Autre
+Building outline from a screenshot|Gebouwomtrek uit een schermafbeelding|Contorno del edificio desde una captura|Gebäudeumriss aus einem Screenshot|Zarys budynku ze zrzutu ekranu|Contour du bâtiment depuis une capture
+Saved to this location|Opgeslagen bij deze locatie|Guardado en esta ubicación|Bei diesem Standort gespeichert|Zapisano w tej lokalizacji|Enregistré dans ce lieu
+Or use this link:|Of gebruik deze link:|O usa este enlace:|Oder diesen Link verwenden:|Lub użyj tego linku:|Ou utilisez ce lien :
+Copy link|Link kopiëren|Copiar enlace|Link kopieren|Kopiuj link|Copier le lien
+Send|Verzenden|Enviar|Senden|Wyślij|Envoyer
+Open|Openen|Abrir|Öffnen|Otwórz|Ouvrir
+Open FieldPlan here|Open FieldPlan hier|Abre FieldPlan aquí|FieldPlan hier öffnen|Otwórz FieldPlan tutaj|Ouvrir FieldPlan ici
+Link copied|Link gekopieerd|Enlace copiado|Link kopiert|Link skopiowany|Lien copié
+`);

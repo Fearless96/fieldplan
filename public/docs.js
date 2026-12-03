@@ -158,7 +158,8 @@ route(/^#\/templates\/(\d+)$/, async (id) => {
 // ---------- bank ----------
 route(/^#\/bank$/, async () => {
   const el = page('Bank', '<button class="btn" id="rematch">↻ Re-run automatic matching</button>');
-  el.innerHTML = `<div class="grid2"><div class="panel"><h2>Import bank statement</h2>
+  el.innerHTML = `<div class="panel" id="portalCard"></div>
+    <div class="grid2"><div class="panel"><h2>Import bank statement</h2>
       <div class="dropzone" id="bdz">🏦 <b>Drop a bank statement here</b> or click to choose<br><span class="small">CAMT.053 (XML), MT940 (.sta/.940) or CSV — export it from your online banking (ING, Rabobank, ABN AMRO, Knab, bunq, …)</span><input type="file" id="bin" class="hidden" accept=".xml,.sta,.940,.mt940,.csv,.txt"></div>
       <p class="small muted">Incoming payments are matched automatically to open invoices by invoice number in the description, by customer IBAN + amount, or by a unique amount. Duplicates are skipped.</p><div id="bres"></div></div>
     <div class="panel"><h2>SEPA direct debit batch</h2><p class="small muted">Select open invoices of customers with a SEPA mandate and download a pain.008 file to upload in your online banking.</p>
@@ -186,6 +187,19 @@ route(/^#\/bank$/, async () => {
   dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over');
   dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('over'); if (e.dataTransfer.files[0]) doImport(e.dataTransfer.files[0]).catch(fail); };
   $$('[data-f]').forEach((b) => (b.onclick = () => { filter = b.dataset.f; $$('[data-f]').forEach((x) => x.classList.toggle('primary', x === b)); load(); }));
+  // Bank portal: open the bank's own secure login page in a new tab (no credentials stored here)
+  const loadPortal = async () => {
+    const p = await api.get('/api/bank/portal');
+    const card = $('#portalCard');
+    card.innerHTML = `<div class="panel-head"><h2>🏦 ${tr('Bank portal')}</h2><div class="actions"><button class="btn sm" id="pCfg">⚙ ${tr('Set bank')}</button></div></div>
+      <div class="flex" style="align-items:center;gap:12px;flex-wrap:wrap">
+        ${p.url ? `<button class="btn primary" id="pOpen">🔐 ${tr('Sign in to')} ${esc(p.name || tr('your bank'))}</button><span class="small muted">${tr('Opens your bank’s own secure website in a new tab. FieldPlan never sees your bank login.')}</span>`
+          : `<span class="muted">${tr('No bank portal set yet. Add a link to your online banking to sign in straight from here.')}</span><button class="btn primary" id="pCfg2">${tr('Set up bank portal')}</button>`}</div>`;
+    if (p.url) $('#pOpen').onclick = () => window.open(p.url, '_blank', 'noopener');
+    const cfg = () => bankPortalDialog(p, loadPortal);
+    $('#pCfg') && ($('#pCfg').onclick = cfg); $('#pCfg2') && ($('#pCfg2').onclick = cfg);
+  };
+  loadPortal();
   $('#rematch').onclick = async () => { const r = await api.post('/api/bank/rematch'); toast(`${r.matched} payment(s) matched`, 'ok'); load(); };
   $('#ddx').onclick = async () => {
     const ids = $$('#ddl input:checked').map((c) => Number(c.value));
@@ -196,3 +210,24 @@ route(/^#\/bank$/, async () => {
   };
   load();
 });
+
+// Configure the online-banking portal link (preset banks or a custom https URL). No credentials are stored.
+function bankPortalDialog(p, reload) {
+  const opts = p.presets.map((b) => `<option value="${esc(b.url)}" ${b.name === p.name ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
+  const m = modal({
+    title: tr('Bank portal'), wide: true,
+    body: `<p class="muted small">${tr('Pick your bank or paste the web address of your online banking. The button opens the bank’s own secure login page in a new tab — you sign in there. FieldPlan does not store or see your bank username or password.')}</p>
+      <label class="f"><span>${tr('Bank')}</span><select id="bpSel"><option value="">— ${tr('choose a bank')} —</option>${opts}<option value="__custom__" ${p.url && !p.presets.some((b) => b.url === p.url) ? 'selected' : ''}>${tr('Other / custom…')}</option></select></label>
+      <label class="f"><span>${tr('Login web address')}</span><input id="bpUrl" value="${esc(p.url)}" placeholder="https://..."></label>
+      <label class="f"><span>${tr('Name shown on the button')}</span><input id="bpName" value="${esc(p.name)}" placeholder="${tr('e.g. ING business')}"></label>`,
+    buttons: [{ label: tr('Cancel') }, { label: tr('Save'), cls: 'primary', onClick: async (close, el) => {
+      const r = await api.put('/api/bank/portal', { url: $('#bpUrl', el).value, name: $('#bpName', el).value });
+      close(); toast(tr('Saved'), 'ok'); reload && reload(); return r;
+    } }]
+  });
+  const sel = $('#bpSel', m.el);
+  sel.onchange = () => {
+    if (sel.value === '__custom__') { $('#bpUrl', m.el).value = ''; $('#bpUrl', m.el).focus(); return; }
+    if (sel.value) { $('#bpUrl', m.el).value = sel.value; const o = sel.options[sel.selectedIndex]; if (!$('#bpName', m.el).value) $('#bpName', m.el).value = o.textContent.trim(); }
+  };
+}

@@ -139,6 +139,12 @@ function genPassword(n = 16) {
   return Array.from(r, (x) => chars[x % chars.length]).join('');
 }
 async function copyText(t, what = 'Copied') { try { await navigator.clipboard.writeText(t); toast(what + ' to clipboard', 'ok'); } catch { prompt('Copy:', t); } }
+// Share a link: use the device share sheet (phone) if available, otherwise open an email draft with the link.
+async function shareLink(url, title = 'FieldPlan') {
+  const text = `${tr('Open FieldPlan here')}: ${url}`;
+  if (navigator.share) { try { await navigator.share({ title, text, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  window.location.href = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}`;
+}
 async function revealEntry(e, box) {
   const r = await api.post(`/api/vault/${e.id}/reveal`);
   box.innerHTML = `<div class="flex"><span class="code vault-secret">${esc(r.secret) || '<span class="muted">(no password)</span>'}</span>${r.secret ? '<button class="btn sm" data-copy>Copy</button>' : ''}</div>${r.notes ? `<div class="small" style="white-space:pre-wrap;margin-top:6px">${esc(r.notes)}</div>` : ''}`;

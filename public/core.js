@@ -365,6 +365,34 @@ function pickItem({ title = 'Add item from database', withQty = true } = {}) {
   });
 }
 
+// ---------- simple text import (items / inventory stock) ----------
+// A plain .txt file (or pasted text): one item per line (or separated by commas).
+// A number after the item name is its stock amount. Used on the item database and inventory screens.
+function textImportDialog({ stock = false, reload } = {}) {
+  const example = stock
+    ? 'Screws 4x40, 250\nWall plugs 8mm, 180\nSilicone white, 24\nLadder 3m, 2'
+    : 'Screws 4x40\nWall plugs 8mm\nSilicone white, 24\nMounting labour';
+  const m = modal({
+    title: stock ? tr('Import stock from a text file') : tr('Import items from a text file'),
+    wide: true,
+    body: `<p class="muted small">${tr(stock
+        ? 'Add or adjust stock in one go. Put one item per line (or separate them with commas). A number after the item is its stock amount — it is booked as a stock count. Unknown items are created.'
+        : 'Add items in one go. Put one item per line (or separate them with commas). A number after an item is taken as its stock amount. Items that already exist (by name) are kept, not duplicated.')}</p>
+      <textarea id="tiTa" rows="9" style="width:100%;font-family:monospace" placeholder="${esc(example)}"></textarea>
+      <div class="flex" style="margin-top:8px"><input type="file" id="tiFile" accept=".txt,.csv,text/plain" class="small"><span class="grow"></span></div>
+      <div id="tiRes"></div>`,
+    buttons: [{ label: tr('Cancel') }, { label: tr('Import'), cls: 'primary', onClick: async (close, el) => {
+      const text = $('#tiTa', el).value.trim();
+      if (!text) throw new Error(tr('Paste some items or choose a file first'));
+      const res = await fetch('/api/items/import-text', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: text });
+      const j = await res.json(); if (!res.ok) throw new Error(j.error || 'Import failed');
+      close(); toast(`${j.created} ${tr('new')}, ${j.updated} ${tr('updated')}${stock ? `, ${j.stocked} ${tr('with stock')}` : ''}`, 'ok');
+      reload && reload();
+    } }]
+  });
+  $('#tiFile', m.el).onchange = async (e) => { const f = e.target.files[0]; if (f) $('#tiTa', m.el).value = await f.text(); };
+}
+
 // ---------- signature pad ----------
 function signaturePad(canvas) {
   const ctx = canvas.getContext('2d');

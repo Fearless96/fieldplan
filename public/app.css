@@ -365,6 +365,27 @@ table.fd input, table.fd select { width: 100%; min-width: 90px; } table.fd td { 
 .ok-panel { color: var(--ok); }
 .stock-bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .stock-bar span { display: block; height: 100%; }
 tr.row-low td { background: rgba(217,138,28,.07); }
+.note-planner { background: rgba(217,138,28,.12); border-left: 3px solid var(--warn, #d98a1c); border-radius: 4px; padding: 4px 8px; white-space: pre-wrap; }
+
+/* building outline tool */
+.modal.wide:has(.ol-wrap) { width: min(1100px, 96vw); max-width: 96vw; }
+.ol-wrap { display: grid; grid-template-columns: 1fr 260px; gap: 14px; }
+.ol-stage { min-height: 320px; }
+.ol-drop { border: 2px dashed var(--line); border-radius: 10px; min-height: 320px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; cursor: pointer; font-size: 34px; color: var(--muted); padding: 20px; }
+.ol-drop.over { border-color: var(--accent); background: var(--select); }
+.ol-canvas-wrap { position: relative; display: inline-block; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.ol-canvas-wrap canvas { display: block; max-width: 100%; height: auto; cursor: crosshair; }
+.ol-pins { position: absolute; inset: 0; pointer-events: none; }
+.ol-pin { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; cursor: grab; display: flex; align-items: center; gap: 4px; touch-action: none; }
+.ol-pin-n { width: 22px; height: 22px; border-radius: 50%; background: var(--c); color: #fff; font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+.ol-pin-l { background: rgba(255,255,255,.9); color: #111; font-size: 11px; font-weight: 600; padding: 1px 5px; border-radius: 4px; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.ol-side .ol-controls .f { display: block; margin-bottom: 8px; }
+.ol-side input[type=range] { width: 100%; }
+.ol-legend { display: flex; flex-wrap: wrap; gap: 6px; }
+.ol-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--card); border-radius: 20px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.ol-chip .ol-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--c); }
+.ol-chip.on { border-color: var(--c); box-shadow: 0 0 0 2px var(--c) inset; font-weight: 600; }
+@media (max-width: 760px) { .ol-wrap { grid-template-columns: 1fr; } }
 .min-btn { font-weight: 700; }
 
 /* ---- v1.7: several email addresses ---- */

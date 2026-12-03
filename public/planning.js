@@ -13,7 +13,9 @@ async function appointmentDialog(a, reload) {
     { name: 'workorder_id', label: 'Work order', type: 'select', empty: '— none —', options: wos.map((w) => [w.id, `${w.number} — ${w.title}${w.customer_name ? ' (' + w.customer_name + ')' : ''}`]), wide: true },
     { name: 'date', label: 'Date', type: 'date' }, { name: 'st', label: 'Start', type: 'time' }, { name: 'et', label: 'End', type: 'time' },
     { name: 'days', label: 'Repeat on following work days', type: 'number', value: 0, attrs: a.id ? 'disabled' : '' },
-    { name: 'title', label: 'Title (agenda text)', wide: true }, { name: 'notes', label: 'Notes for the employee', type: 'textarea', wide: true }];
+    { name: 'title', label: 'Title (agenda text)', wide: true }, { name: 'notes', label: 'Notes for the employee', type: 'textarea', wide: true },
+    { name: 'planner_note', label: '📌 Planner note (important)', type: 'textarea', wide: true, attrs: 'placeholder="A separate note — only for the office unless you tick the box below"' },
+    { name: 'note_to_mechanic', label: 'Also show this planner note to the mechanic', type: 'checkbox' }];
   modal({ title: a.id ? 'Edit appointment' : 'Plan appointment', wide: true, body: `<form>${formHtml(defs, data)}</form><div id="conf"></div>`,
     onOpen: (m) => { $('[name=workorder_id]', m).onchange = (e) => { const w = wos.find((x) => x.id == e.target.value); if (w) $('[name=title]', m).value = w.title; }; },
     buttons: [...(a.id ? [{ label: 'Delete', cls: 'danger', onClick: async (c) => { await api.del('/api/appointments/' + a.id); c(); reload(); } }] : []),
@@ -21,7 +23,7 @@ async function appointmentDialog(a, reload) {
       { label: 'Cancel' },
       { label: 'Save', cls: 'primary', onClick: async (c, m) => {
         const d = readForm($('form', m));
-        const body = { user_id: Number(d.user_id), kind: d.kind, workorder_id: d.workorder_id ? Number(d.workorder_id) : null, title: d.title, notes: d.notes, start: `${d.date}T${d.st}`, end: `${d.date}T${d.et}` };
+        const body = { user_id: Number(d.user_id), kind: d.kind, workorder_id: d.workorder_id ? Number(d.workorder_id) : null, title: d.title, notes: d.notes, planner_note: d.planner_note || null, note_to_mechanic: d.note_to_mechanic ? 1 : 0, start: `${d.date}T${d.st}`, end: `${d.date}T${d.et}` };
         let r;
         if (a.id) r = await api.put('/api/appointments/' + a.id, body);
         else {
@@ -63,8 +65,8 @@ route(/^#\/planning(?:\?(.*))?$/, async (query) => {
       c.onclick = () => go('#/workorders/' + c.dataset.wo);
     });
   };
-  const apptHtml = (a, style = '') => `<div class="appt ${a.kind === 'absence' ? 'absence' : ''} ${['completed', 'invoiced'].includes(a.wo_status) ? 'done' : ''}" draggable="true" data-ap="${a.id}" style="background:${esc(a.user_color)};${style}" title="${esc(`${a.title}\n${a.customer_name || ''}\n${a.object_address || ''} ${a.object_city || ''}`)}">
-    <span class="tm">${fmt.time(a.start)}–${fmt.time(a.end)}</span> ${esc(a.wo_number || '')}<br>${esc(a.title || '')}${a.object_city ? `<br><span style="opacity:.85">📍 ${esc(a.object_city)}</span>` : ''}</div>`;
+  const apptHtml = (a, style = '') => `<div class="appt ${a.kind === 'absence' ? 'absence' : ''} ${['completed', 'invoiced'].includes(a.wo_status) ? 'done' : ''}" draggable="true" data-ap="${a.id}" style="background:${esc(a.user_color)};${style}" title="${esc(`${a.title}\n${a.customer_name || ''}\n${a.object_address || ''} ${a.object_city || ''}${a.planner_note ? '\n\n📌 ' + a.planner_note + (a.note_to_mechanic ? ' (also shown to the mechanic)' : ' (office only)') : ''}`)}">
+    <span class="tm">${fmt.time(a.start)}–${fmt.time(a.end)}</span> ${esc(a.wo_number || '')}${a.planner_note ? ` <span title="Planner note">📌</span>` : ''}<br>${esc(a.title || '')}${a.object_city ? `<br><span style="opacity:.85">📍 ${esc(a.object_city)}</span>` : ''}</div>`;
   const bindAppts = (root) => $$('.appt', root).forEach((d) => {
     d.ondragstart = (e) => { e.stopPropagation(); e.dataTransfer.setData('text/plain', JSON.stringify({ ap: Number(d.dataset.ap), offsetX: e.offsetX })); };
     d.onclick = (e) => { e.stopPropagation(); appointmentDialog(appts.find((a) => a.id == d.dataset.ap), load); };
@@ -173,6 +175,6 @@ function agendaListHtml(appts, weekStart, woHref) {
         <div class="flex"><b>${fmt.time(a.start)} – ${fmt.time(a.end)}</b><span class="grow"></span>${a.wo_status ? badge(a.wo_status) : `<span class="badge">${esc(a.kind)}</span>`}</div>
         <div style="font-size:15px;margin:4px 0"><b>${esc(a.wo_number || '')}</b> ${esc(a.title || a.wo_title || '')}</div>
         ${a.customer_name ? `<div class="muted">${esc(a.customer_name)}</div>` : ''}${a.object_address ? `<div class="muted">📍 ${esc(a.object_address)}, ${esc(a.object_city)}</div>` : ''}
-        ${a.notes ? `<div class="small" style="margin-top:4px">📝 ${nl2br(a.notes)}</div>` : ''}</a>`).join('') || '<div class="muted small" style="padding:0 4px 6px">No appointments</div>'}`;
+        ${a.notes ? `<div class="small" style="margin-top:4px">📝 ${nl2br(a.notes)}</div>` : ''}${a.planner_note ? `<div class="small note-planner" style="margin-top:4px">📌 ${nl2br(a.planner_note)}${a.note_to_mechanic ? '' : ` <span class="muted">(${tr('office only')})</span>`}</div>` : ''}</a>`).join('') || '<div class="muted small" style="padding:0 4px 6px">No appointments</div>'}`;
   }).join('');
 }

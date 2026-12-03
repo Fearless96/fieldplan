@@ -5,7 +5,7 @@
 const MOVE_LABEL = { receive: 'Received', issue: 'Issued', count: 'Counted', correction: 'Correction', workorder: 'Work order' };
 
 route(/^#\/inventory(?:\?(.*))?$/, async (query) => {
-  const el = page('Inventory', '');
+  const el = page('Inventory', '<button class="btn primary" id="invImp" data-perm="inventory items.edit">Import stock (.txt)</button>');
   const st = { q: '', category: '', tracked: true };
   el.innerHTML = `<div id="invLow"></div>
     <div class="toolbar"><input id="invQ" placeholder="Search item, code, EAN or location…" style="max-width:320px"><select id="invCat" style="max-width:200px"><option value="">All categories</option></select>
@@ -42,6 +42,7 @@ route(/^#\/inventory(?:\?(.*))?$/, async (query) => {
     $$('[data-set]', el).forEach((b) => (b.onclick = () => stockSettings(find(b), load)));
     $$('[data-hist]', el).forEach((b) => (b.onclick = () => stockHistory(find(b))));
   };
+  $('#invImp').onclick = () => textImportDialog({ stock: true, reload: load });
   $('#invQ').oninput = debounce((e) => { st.q = e.target.value; load(); });
   $('#invCat').onchange = (e) => { st.category = e.target.value; load(); };
   $('#invTr').onchange = (e) => { st.tracked = e.target.checked; load(); };

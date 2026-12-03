@@ -422,7 +422,7 @@ function loadWorkorder(id, user) {
   if (!office && !can(user, 'm.colleagues')) w.entries = w.entries.filter((e) => e.user_id === user.id);
   w.materials = all('SELECT m.*, u.name user_name FROM wo_materials m LEFT JOIN users u ON u.id=m.user_id WHERE m.workorder_id=? ORDER BY m.id', id);
   if (!can(user, 'prices.view')) w.materials = w.materials.map(({ unit_price, ...m }) => m);
-  w.appointments = all('SELECT a.*, u.name user_name, u.color user_color FROM appointments a JOIN users u ON u.id=a.user_id WHERE a.workorder_id=? ORDER BY a.start', id);
+  w.appointments = scrubApptNotes(user, all('SELECT a.*, u.name user_name, u.color user_color FROM appointments a JOIN users u ON u.id=a.user_id WHERE a.workorder_id=? ORDER BY a.start', id));
   w.attachments = all("SELECT a.*, u.name uploaded_by_name FROM attachments a LEFT JOIN users u ON u.id=a.uploaded_by WHERE entity_type='workorder' AND entity_id=? ORDER BY a.id DESC", id);
   w.customer_on_hold = w.customer_id ? (get('SELECT on_hold, hold_reason FROM customers WHERE id=?', w.customer_id) || null) : null;
   if (w.customer_on_hold && !w.customer_on_hold.on_hold) w.customer_on_hold = null;
@@ -602,15 +602,23 @@ app.get('/api/appointments', wrap((req, res) => {
   const from = req.query.from || '0000'; const to = req.query.to || '9999';
   const p = [to, from]; let extra = '';
   if (!isOffice(req.user) || !can(req.user, 'planning.edit', 'agendas.view')) { extra = ' AND a.user_id=?'; p.push(req.user.id); } else if (req.query.user_id) { extra = ' AND a.user_id=?'; p.push(req.query.user_id); }
-  res.json(all(`SELECT a.*, u.name user_name, u.color user_color, w.number wo_number, w.title wo_title, w.status wo_status, w.priority,
+  res.json(scrubApptNotes(req.user, all(`SELECT a.*, u.name user_name, u.color user_color, w.number wo_number, w.title wo_title, w.status wo_status, w.priority,
     c.name customer_name, o.name object_name, o.address object_address, o.city object_city
     FROM appointments a JOIN users u ON u.id=a.user_id LEFT JOIN workorders w ON w.id=a.workorder_id
     LEFT JOIN customers c ON c.id=w.customer_id LEFT JOIN objects o ON o.id=w.object_id
-    WHERE a.start < ? AND a.end > ? ${extra} ORDER BY a.start`, ...p));
+    WHERE a.start < ? AND a.end > ? ${extra} ORDER BY a.start`, ...p)));
 }));
-const APPT_COLS = ['workorder_id', 'user_id', 'start', 'end', 'title', 'notes', 'kind'];
+const APPT_COLS = ['workorder_id', 'user_id', 'start', 'end', 'title', 'notes', 'kind', 'planner_note', 'note_to_mechanic'];
+// The planner note is office-only unless the planner shared it with the mechanic. Hide it from non-office users otherwise.
+function scrubApptNotes(user, rows) {
+  if (isOffice(user)) return rows;
+  const arr = Array.isArray(rows) ? rows : [rows];
+  for (const a of arr) if (a && !a.note_to_mechanic) a.planner_note = null;
+  return rows;
+}
 app.post('/api/appointments', need('planning.edit'), wrap((req, res) => {
   const d = pick(req.body, APPT_COLS);
+  if ('note_to_mechanic' in d) d.note_to_mechanic = d.note_to_mechanic ? 1 : 0;
   if (!d.user_id || !d.start || !d.end) return res.status(400).json({ error: 'Employee, start and end are required' });
   if (d.end <= d.start) return res.status(400).json({ error: 'End must be after start' });
   if (d.workorder_id && !d.title) d.title = get('SELECT title FROM workorders WHERE id=?', d.workorder_id)?.title;
@@ -627,6 +635,7 @@ app.post('/api/appointments', need('planning.edit'), wrap((req, res) => {
 }));
 app.put('/api/appointments/:id', need('planning.edit'), wrap((req, res) => {
   const d = pick(req.body, APPT_COLS);
+  if ('note_to_mechanic' in d) d.note_to_mechanic = d.note_to_mechanic ? 1 : 0;
   update('appointments', req.params.id, d);
   const a = get('SELECT * FROM appointments WHERE id=?', req.params.id);
   if (a?.workorder_id) run('INSERT OR IGNORE INTO workorder_mechanics VALUES (?,?)', a.workorder_id, a.user_id);
@@ -895,6 +904,35 @@ app.get('/api/bank/transactions', need('bank'), (req, res) => {
   res.json(all(`SELECT t.*, i.number invoice_number FROM bank_transactions t LEFT JOIN invoices i ON i.id=t.invoice_id WHERE 1=1 ${filter} ORDER BY t.booking_date DESC, t.id DESC LIMIT 1000`));
 });
 app.get('/api/bank/open-invoices', need('bank'), (req, res) => res.json(openInvoices()));
+// Online-banking portal: a saved link to the bank's own secure login page. FieldPlan never stores banking
+// credentials — the user signs in on the bank's website. Presets cover the common Dutch and European banks.
+const BANK_PORTALS = [
+  ['ING', 'https://mijn.ing.nl/login/'],
+  ['Rabobank', 'https://bankieren.rabobank.nl/'],
+  ['ABN AMRO', 'https://www.abnamro.nl/inloggen/'],
+  ['SNS', 'https://www.snsbank.nl/particulier/inloggen.html'],
+  ['Knab', 'https://sparen.knab.nl/login'],
+  ['bunq', 'https://web.bunq.com/'],
+  ['Triodos', 'https://bankieren.triodos.nl/ib-seam/login.seam'],
+  ['Regiobank', 'https://www.regiobank.nl/particulier/inloggen.html'],
+  ['ASN Bank', 'https://www.asnbank.nl/particulier/inloggen.html'],
+  ['Revolut Business', 'https://business.revolut.com/login'],
+  ['Wise (TransferWise)', 'https://wise.com/login'],
+  ['N26', 'https://app.n26.com/login'],
+  ['KBC', 'https://www.kbc.be/particulieren/nl/login.html'],
+  ['Belfius', 'https://www.belfius.be/retail/nl/login/'],
+  ['Deutsche Bank', 'https://meine.deutsche-bank.de/'],
+  ['Commerzbank', 'https://kunden.commerzbank.de/lp/login']
+];
+app.get('/api/bank/portal', need('bank'), (req, res) => { const s = getSettings(); res.json({ url: s.bank_portal_url || '', name: s.bank_portal_name || '', presets: BANK_PORTALS.map(([name, url]) => ({ name, url })) }); });
+app.put('/api/bank/portal', need('bank'), wrap((req, res) => {
+  let url = String(req.body.url || '').trim();
+  if (url && !/^https:\/\//i.test(url)) url = url.replace(/^(http:\/\/)?/i, 'https://'); // only secure links
+  if (url && !/^https:\/\/[\w.-]+\.[a-z]{2,}(\/|$)/i.test(url)) throw new FieldError('url', 'Enter a valid web address of your bank (https://…)');
+  const st = db.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
+  st.run('bank_portal_url', url); st.run('bank_portal_name', String(req.body.name || '').trim().slice(0, 60));
+  res.json({ url, name: String(req.body.name || '').trim().slice(0, 60) });
+}));
 app.post('/api/bank/transactions/:id/match', need('bank'), wrap((req, res) => {
   const t = get('SELECT * FROM bank_transactions WHERE id=?', req.params.id);
   if (!t) return res.status(404).json({ error: 'Not found' });
@@ -971,7 +1009,7 @@ app.get('/api/dashboard', (req, res) => {
   const dayStart = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T00:00`;
   const dayEnd = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T23:59`;
   if (!office) {
-    return res.json({ today: all(`SELECT a.*, w.number wo_number, w.title wo_title, o.name object_name, o.address object_address, o.city object_city FROM appointments a LEFT JOIN workorders w ON w.id=a.workorder_id LEFT JOIN objects o ON o.id=w.object_id WHERE a.user_id=? AND a.start <= ? AND a.end >= ? ORDER BY a.start`, req.user.id, dayEnd, dayStart) });
+    return res.json({ today: scrubApptNotes(req.user, all(`SELECT a.*, w.number wo_number, w.title wo_title, o.name object_name, o.address object_address, o.city object_city FROM appointments a LEFT JOIN workorders w ON w.id=a.workorder_id LEFT JOIN objects o ON o.id=w.object_id WHERE a.user_id=? AND a.start <= ? AND a.end >= ? ORDER BY a.start`, req.user.id, dayEnd, dayStart)) });
   }
   const st = (s) => get('SELECT COUNT(*) c FROM workorders WHERE status=?', s).c;
   const fin = can(req.user, 'invoices.view');
@@ -1007,7 +1045,7 @@ app.get('/api/search', role(OFFICE), (req, res) => {
 });
 
 // ---------- extra modules: measurements, payment hold, import, backups, remote access, admin tools ----------
-const ctx = { db, all, get, run, insert, update, pick, wrap, need, can, role, isOffice, getSettings, nextNumber, tx, log, nowStr, today, num, bcrypt, crypto,
+const ctx = { db, all, get, run, insert, update, pick, wrap, need, can, role, isOffice, getSettings, nextNumber, tx, log, nowStr, today, num, bcrypt, crypto, express,
   mechanicCanSeeWO, mechanicCanSeeObject, openInvoices: () => openInvoices(), recalcInvoice: (id) => recalcInvoice(id), DATA_DIR, UPLOAD_DIR, runtime, PORT: () => PORT,
   hooks, FieldError, render, touch, reqStore, emailMeta, auth, pdfBridge, loadWorkorder: (id, user) => loadWorkorder(id, user), loadDoc: (t, id) => loadDoc(t, id), TOTAL_SQL };
 require('./lib/versioning').register(app, ctx);
