@@ -53,7 +53,7 @@ const CUSTOMER_FIELDS = [
   { name: 'notes', label: 'Notes', type: 'textarea', wide: true }];
 
 route(/^#\/customers$/, async () => {
-  const el = page('Customers', '<button class="btn primary" id="newC" data-perm="customers.edit">+ New customer</button>');
+  const el = page('Customers', '<a class="btn" data-perm="import" href="#/import?entity=customers">📥 Import customers</a><button class="btn primary" id="newC" data-perm="customers.edit">+ New customer</button>');
   el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Search…" style="max-width:320px"></div><div class="panel flush"><table class="list"><thead><tr><th>No.</th><th>Name</th><th>Contact</th><th>City</th><th>Phone</th><th>Email</th><th class="r">Objects</th><th>Last change</th></tr></thead><tbody id="tb"></tbody></table></div>`;
   const load = async () => {
     const rows = await api.get('/api/customers?q=' + encodeURIComponent($('#q').value));
@@ -61,14 +61,35 @@ route(/^#\/customers$/, async () => {
   };
   $('#q').oninput = debounce(load); $('#newC').onclick = () => editCustomer(); load();
 });
-function editCustomer(c = {}) {
+function editCustomer(c = {}, opts = {}) {
   modal({ title: c.id ? 'Edit customer' : 'New customer', wide: true, body: `<form>${formHtml(CUSTOMER_FIELDS, c)}</form>`,
     buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'primary', onClick: async (close, m) => {
       const d = readForm($('form', m));
       if (c.id) await api.put('/api/customers/' + c.id, d); else { const r = await api.post('/api/customers', d); c.id = r.id; }
-      invalidate('customers'); close(); toast('Saved', 'ok'); location.hash === '#/customers/' + c.id ? router() : go('#/customers/' + c.id);
+      invalidate('customers'); close(); toast('Saved', 'ok');
+      if (opts.onSaved) return opts.onSaved(c.id, d);
+      location.hash === '#/customers/' + c.id ? router() : go('#/customers/' + c.id);
     } }] });
 }
+// Standalone "new customer" page — used when the form is opened in its own pop-out window from a work order or
+// quotation ("the customer is not in the list"). On save it reports the new customer back and the window closes.
+route(/^#\/customers\/new(?:\?(.*))?$/, async () => {
+  if (!can('customers.edit')) return go('#/customers');
+  const el = page('New customer', '', IS_RETURN_POPOUT ? '' : '<a href="#/customers">Customers</a> / new');
+  el.innerHTML = `<form class="panel" id="cf">${formHtml(CUSTOMER_FIELDS, {})}
+    <div class="flex" style="margin-top:14px"><button class="btn primary">Save customer</button><button type="button" class="btn" id="cCancel">Cancel</button></div></form>`;
+  $('#cCancel').onclick = () => { if (IS_RETURN_POPOUT) { try { window.close(); } catch {} } else go('#/customers'); };
+  $('#cf').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const d = readForm($('#cf'));
+      const r = await api.post('/api/customers', d);
+      invalidate('customers'); toast('Customer created', 'ok');
+      if (IS_RETURN_POPOUT) postCreated({ entity: 'customer', id: r.id, name: d.name });
+      else go('#/customers/' + r.id);
+    } catch (er) { fail(er); }
+  };
+});
 route(/^#\/customers\/(\d+)$/, async (id) => {
   const c = await api.get('/api/customers/' + id);
   const el = page(esc(c.name), `<button class="btn" id="edit" data-perm="customers.edit">Edit</button><button class="btn" id="newObj" data-perm="objects.edit">+ Object</button><a class="btn" data-perm="workorders.edit" href="#/workorders/new?customer=${c.id}">+ Work order</a><a class="btn" data-perm="quotes.edit" href="#/quotes/new?customer=${c.id}">+ Quotation</a>${can('delete') && can('customers.edit') ? '<button class="btn danger" id="del">Delete</button>' : ''}`, `<a href="#/customers">Customers</a> / ${esc(c.number)}`);
@@ -113,17 +134,40 @@ async function objectFields(o) {
     ...Object.keys(custom).filter((k) => !list(SETTINGS.object_custom_fields).includes(k)).map((f) => ({ name: 'custom:' + f, label: f, value: custom[f] })),
     { name: 'notes', label: 'Notes', type: 'textarea', wide: true }];
 }
-async function editObject(o = {}) {
+async function editObject(o = {}, opts = {}) {
   modal({ title: o.id ? 'Edit object' : 'New object / location', wide: true, body: `<form>${formHtml(await objectFields(o), o)}</form><button class="btn sm" id="addCf">+ Extra field for this object</button>`,
     onOpen: (m) => { $('#addCf', m).onclick = () => { const n = prompt('Field name'); if (n) $('.form-grid', m).insertAdjacentHTML('beforeend', field({ name: 'custom:' + n, label: n })); }; },
     buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'primary', onClick: async (close, m) => {
       const d = readForm($('form', m)); d.customer_id = d.customer_id || null;
       if (o.id) await api.put('/api/objects/' + o.id, d); else o.id = (await api.post('/api/objects', d)).id;
-      close(); toast('Saved', 'ok'); location.hash === '#/objects/' + o.id ? router() : go('#/objects/' + o.id);
+      invalidate('objects'); close(); toast('Saved', 'ok');
+      if (opts.onSaved) return opts.onSaved(o.id, d);
+      location.hash === '#/objects/' + o.id ? router() : go('#/objects/' + o.id);
     } }] });
 }
+// Standalone "new location/object" page — used when opened in its own pop-out window from a work order or
+// quotation ("the location is not in the list"). ?customer=<id> pre-links it; on save it reports back and closes.
+route(/^#\/objects\/new(?:\?(.*))?$/, async (query) => {
+  if (!can('objects.edit')) return go('#/objects');
+  const o = { customer_id: qs(query).customer || '' };
+  const el = page('New location', '', IS_RETURN_POPOUT ? '' : '<a href="#/objects">Objects / locations</a> / new');
+  el.innerHTML = `<form class="panel" id="of">${formHtml(await objectFields(o), o)}<button type="button" class="btn sm" id="oAddCf">+ Extra field for this location</button>
+    <div class="flex" style="margin-top:14px"><button class="btn primary">Save location</button><button type="button" class="btn" id="oCancel">Cancel</button></div></form>`;
+  $('#oAddCf').onclick = () => { const n = prompt('Field name'); if (n) $('.form-grid', el).insertAdjacentHTML('beforeend', field({ name: 'custom:' + n, label: n })); };
+  $('#oCancel').onclick = () => { if (IS_RETURN_POPOUT) { try { window.close(); } catch {} } else go('#/objects'); };
+  $('#of').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const d = readForm($('#of')); d.customer_id = d.customer_id || null;
+      const r = await api.post('/api/objects', d);
+      invalidate('objects'); toast('Location created', 'ok');
+      if (IS_RETURN_POPOUT) postCreated({ entity: 'object', id: r.id, name: d.name, customer_id: d.customer_id });
+      else go('#/objects/' + r.id);
+    } catch (er) { fail(er); }
+  };
+});
 route(/^#\/objects$/, async () => {
-  const el = page('Objects / locations', '<button class="btn primary" id="newO" data-perm="objects.edit">+ New object</button>');
+  const el = page('Objects / locations', '<a class="btn" data-perm="import" href="#/import?entity=objects">📥 Import objects</a><button class="btn primary" id="newO" data-perm="objects.edit">+ New object</button>');
   el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Search name, address, serial number, customer…" style="max-width:360px"></div><div class="panel flush"><table class="list"><thead><tr><th>Code</th><th>Object</th><th>Type</th><th>Address</th><th>Customer</th><th>Brand / model</th><th>Next maintenance</th><th class="r">Work orders</th><th>Last change</th></tr></thead><tbody id="tb"></tbody></table></div>`;
   const load = async () => {
     const rows = await api.get('/api/objects?q=' + encodeURIComponent($('#q').value));

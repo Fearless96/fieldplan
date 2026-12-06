@@ -19,6 +19,29 @@ function popOut(hash) {
   const w = window.open(url, name, 'width=1200,height=850,menubar=no,toolbar=no,location=no');
   if (w) { try { w.focus(); } catch {} } else { toast(tr('Allow pop-up windows to open a second window'), 'error'); }
 }
+// Open a small create form (new customer / new location) in its own window. When that window saves the record it
+// posts the new record back and closes itself; onCreated(record) then runs here so the opener can use it straight
+// away (e.g. select the brand-new customer in a work order). Falls back to a modal if pop-ups are blocked.
+function popOutForm(hash, onCreated, fallback) {
+  const name = 'fp_new_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+  const url = location.origin + location.pathname + '?popout=1&return=1' + hash;
+  const w = window.open(url, name, 'width=860,height=900,menubar=no,toolbar=no,location=no');
+  if (!w) { if (fallback) fallback(); else toast(tr('Allow pop-up windows to open a second window'), 'error'); return; }
+  const handler = (ev) => {
+    if (ev.origin !== location.origin || ev.source !== w || !ev.data || ev.data.fp !== 'created') return;
+    window.removeEventListener('message', handler);
+    try { onCreated && onCreated(ev.data); } catch (e) { fail(e); }
+  };
+  window.addEventListener('message', handler);
+  try { w.focus(); } catch {}
+}
+// true when this window was opened by popOutForm (so a saved record should be reported back and the window closed)
+const IS_RETURN_POPOUT = (() => { try { return IS_POPOUT && new URLSearchParams(location.search).get('return') === '1'; } catch { return false; } })();
+// called from a create form in a return-popout after a successful save
+function postCreated(data) {
+  try { if (window.opener && !window.opener.closed) window.opener.postMessage({ fp: 'created', ...data }, location.origin); } catch {}
+  setTimeout(() => { try { window.close(); } catch {} }, 60);
+}
 // Refresh the current view: re-run the current route so all data on the page is fetched again. Works in any
 // window, including pop-outs. Lighter than a full browser reload and keeps you on the same screen.
 let _refreshing = false;

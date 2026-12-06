@@ -57,7 +57,7 @@ for (const type of ['quote', 'invoice']) {
       ...(type === 'invoice' ? [{ name: 'payment_method', label: 'Payment method', type: 'select', empty: false, options: [['transfer', 'Bank transfer (with QR code)'], ['direct_debit', 'SEPA direct debit'], ['cash', 'Cash / PIN']] }] : []),
       { name: 'subject', label: 'Subject', wide: true }];
     $('#hf').innerHTML = formHtml(hdefs, doc);
-    await customerObjectSelects($('#hf'), doc);
+    await customerObjectSelects($('#hf'), doc, { create: true });
     $('[name=template_id]', $('#hf')).onchange = (e) => {
       const t = templates.find((x) => x.id == e.target.value);
       if (t && confirm('Replace introduction and closing text with the defaults of this layout?')) { $('#intro').value = t.intro_default || ''; $('#outro').value = t.outro_default || ''; }

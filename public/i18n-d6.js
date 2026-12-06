@@ -265,3 +265,17 @@ On|Aan|Activado|Ein|Wł.|Activé
 Off|Uit|Desactivado|Aus|Wył.|Désactivé
 Open picking station|Pickstation openen|Abrir estación de preparación|Kommissionierplatz öffnen|Otwórz stację kompletacji|Ouvrir le poste de préparation
 `);
+
+/* FieldPlan translations (11): pop-out new customer/location + import buttons. EN|NL|ES|DE|PL|FR */
+I18N_ADD(`
+New location|Nieuwe locatie|Nueva ubicación|Neuer Standort|Nowa lokalizacja|Nouvel emplacement
+The customer is not in the list? Add a new one in a separate window|Staat de klant niet in de lijst? Voeg een nieuwe toe in een apart venster|¿El cliente no está en la lista? Añade uno nuevo en una ventana aparte|Kunde nicht in der Liste? Fügen Sie in einem separaten Fenster einen neuen hinzu|Klienta nie ma na liście? Dodaj nowego w osobnym oknie|Le client n'est pas dans la liste ? Ajoutez-en un dans une fenêtre séparée
+The location is not in the list? Add a new one in a separate window|Staat de locatie niet in de lijst? Voeg een nieuwe toe in een apart venster|¿La ubicación no está en la lista? Añade una nueva en una ventana aparte|Standort nicht in der Liste? Fügen Sie in einem separaten Fenster einen neuen hinzu|Lokalizacji nie ma na liście? Dodaj nową w osobnym oknie|L'emplacement n'est pas dans la liste ? Ajoutez-en un dans une fenêtre séparée
+Save customer|Klant opslaan|Guardar cliente|Kunde speichern|Zapisz klienta|Enregistrer le client
+Save location|Locatie opslaan|Guardar ubicación|Standort speichern|Zapisz lokalizację|Enregistrer l'emplacement
+Customer created|Klant aangemaakt|Cliente creado|Kunde angelegt|Utworzono klienta|Client créé
+Location created|Locatie aangemaakt|Ubicación creada|Standort angelegt|Utworzono lokalizację|Emplacement créé
+Import customers|Klanten importeren|Importar clientes|Kunden importieren|Importuj klientów|Importer des clients
+Import objects|Objecten importeren|Importar objetos|Objekte importieren|Importuj obiekty|Importer des objets
+Extra field for this location|Extra veld voor deze locatie|Campo adicional para esta ubicación|Zusätzliches Feld für diesen Standort|Dodatkowe pole dla tej lokalizacji|Champ supplémentaire pour cet emplacement
+`);

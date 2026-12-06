@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.18.0
+- Make a new customer or location without leaving the form: on a new work order (and on a new quotation or invoice), the Customer and Object/location boxes now have a **＋ New customer** and **＋ New location** button. Click it and the form opens in its **own separate window**; when you save, that window **closes by itself** and the brand-new customer or location is immediately filled in on the work order you were busy with. A new location opens with the chosen customer already selected. (If your browser blocks pop-up windows, it falls back to a dialog.)
+- Import a customer database and an object/location database directly: a **📥 Import customers** button on the Customers page and a **📥 Import objects** button on the Objects / locations page open the import wizard with the right type already chosen. Drop an Excel (.xlsx) or CSV file (for example exported from Admicom or Excel), check the automatically matched columns, do a test run and import. Empty templates for every type are available on the import page. (Importing items and work orders was already possible; this makes customers and objects a one-click starting point.)
+
 ## 1.17.0
 - Barcode order-picking & warehouse scanning. A new **Order picking** screen (Data → Order picking) turns any computer, tablet or phone into a picking station:
   - **It knows who is picking.** Every employee has a personal scan badge (a QR code). The picker scans their badge first, so each pick and return is recorded under their name. Open **My scan badge** to show or print yours; the administrator can print badges for everyone and make a new code if a card is lost

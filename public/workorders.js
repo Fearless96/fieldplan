@@ -22,17 +22,34 @@ route(/^#\/workorders(?:\?(.*))?$/, async (query) => {
   load();
 });
 
-async function customerObjectSelects(el, data) {
-  const [customers, objects] = await Promise.all([api.get('/api/customers'), api.get('/api/objects')]);
+async function customerObjectSelects(el, data, opts = {}) {
   const cs = $('[name=customer_id]', el), os = $('[name=object_id]', el);
-  cs.innerHTML = '<option value="">— select customer —</option>' + customers.map((c) => `<option value="${c.id}" ${c.id == data.customer_id ? 'selected' : ''}>${esc(c.name)} (${esc(c.city || '')})</option>`).join('');
+  let customers = [], objects = [];
+  const fillCust = () => { cs.innerHTML = '<option value="">— select customer —</option>' + customers.map((c) => `<option value="${c.id}" ${c.id == data.customer_id ? 'selected' : ''}>${esc(c.name)} (${esc(c.city || '')})</option>`).join(''); };
   const fillObj = () => {
     const cid = cs.value;
     os.innerHTML = '<option value="">— no object —</option>' + objects.filter((o) => !cid || o.customer_id == cid).map((o) => `<option value="${o.id}" ${o.id == data.object_id ? 'selected' : ''}>${esc(o.code)} ${esc(o.name)} — ${esc(o.address || '')} ${esc(o.city || '')}</option>`).join('');
   };
-  cs.onchange = () => { data.object_id = null; fillObj(); };
-  os.onchange = () => { const o = objects.find((x) => x.id == os.value); if (o && o.customer_id && !cs.value) { cs.value = o.customer_id; data.object_id = o.id; fillObj(); } };
+  const reload = async () => { [customers, objects] = await Promise.all([api.get('/api/customers'), api.get('/api/objects')]); fillCust(); fillObj(); };
+  await reload();
+  cs.onchange = () => { data.customer_id = cs.value || null; data.object_id = null; fillObj(); };
+  os.onchange = () => { const o = objects.find((x) => x.id == os.value); if (o && o.customer_id && !cs.value) { cs.value = o.customer_id; data.customer_id = o.customer_id; data.object_id = o.id; fillObj(); } };
   fillObj();
+  // "＋ New" buttons: open a small create form in its own window; when it saves, the new record is selected here.
+  // If the location/customer you need is not in the list, make it without leaving the form you are filling in.
+  if (opts.create && can('customers.edit') && !$('.co-newc', el)) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm co-newc'; b.title = tr('The customer is not in the list? Add a new one in a separate window'); b.textContent = '＋ ' + tr('New customer');
+    b.onclick = () => popOutForm('#/customers/new', async (rec) => { data.customer_id = rec.id; data.object_id = null; await reload(); cs.value = rec.id; fillObj(); },
+      () => editCustomer({}, { onSaved: async (id) => { data.customer_id = id; data.object_id = null; await reload(); cs.value = id; fillObj(); } }));
+    (cs.closest('label') || cs.parentNode).appendChild(b);
+  }
+  if (opts.create && can('objects.edit') && !$('.co-newo', el)) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm co-newo'; b.title = tr('The location is not in the list? Add a new one in a separate window'); b.textContent = '＋ ' + tr('New location');
+    const onNew = async (rec) => { if (rec.customer_id) { data.customer_id = rec.customer_id; } data.object_id = rec.id; await reload(); if (rec.customer_id) cs.value = rec.customer_id; fillObj(); os.value = rec.id; };
+    b.onclick = () => popOutForm('#/objects/new' + (cs.value ? '?customer=' + cs.value : ''), onNew,
+      () => editObject({ customer_id: cs.value || null }, { onSaved: async (id, d) => onNew({ id, customer_id: d.customer_id || cs.value || null }) }));
+    (os.closest('label') || os.parentNode).appendChild(b);
+  }
 }
 
 route(/^#\/workorders\/new(?:\?(.*))?$/, async (query) => {
@@ -50,7 +67,7 @@ route(/^#\/workorders\/new(?:\?(.*))?$/, async (query) => {
     { name: 'description', label: 'Description / instructions for the mechanic', type: 'textarea', wide: true, rows: 5 }], data)}
     <h3>Assign employees</h3><div class="emp-pick">${mechs.map((m) => `<label class="check"><input type="checkbox" name="mech" value="${m.id}"> ${avatar(m.name, m.color)} ${esc(m.name)}${empTag(m.role)}</label>`).join('')}</div>
     <div class="flex" style="margin-top:14px"><button class="btn primary">Create work order</button><label class="check"><input type="checkbox" id="thenPlan" ${canPlan() ? 'checked' : 'disabled'}> open planning board afterwards</label></div></form>`;
-  await customerObjectSelects($('#f'), data);
+  await customerObjectSelects($('#f'), data, { create: true });
   $('#f').onsubmit = async (e) => {
     e.preventDefault();
     const d = readForm($('#f')); delete d.mech;
@@ -90,7 +107,7 @@ route(/^#\/workorders\/(\d+)(?:\?(.*))?$/, async (id, query) => {
         ${w.object ? `<div class="panel"><h2>Location</h2><div class="kv"><div>Object</div><div><a href="#/objects/${w.object.id}">${esc(w.object.name)}</a></div><div>Address</div><div>${esc(w.object.address)}, ${esc(w.object.zip)} ${esc(w.object.city)}</div><div>Installation</div><div>${esc(w.object.brand)} ${esc(w.object.model)} ${esc(w.object.serial_number)}</div>${w.object.access_info ? `<div>Access</div><div>${nl2br(w.object.access_info)}</div>` : ''}</div></div>` : ''}
         <div class="panel"><div class="panel-head"><h2>Planning</h2><div class="actions">${canPlan() ? `<a class="btn sm" href="#/planning?wo=${w.id}">Open planning board</a><button class="btn sm primary" id="addAp">+ Appointment</button>` : ''}</div></div>
         ${w.appointments.length ? `<table class="list"><tbody>${w.appointments.map((a) => `<tr><td>${avatar(a.user_name, a.user_color)}</td><td>${esc(a.user_name)}</td><td>${fmt.dayName(new Date(a.start))}</td><td class="nowrap">${fmt.time(a.start)}–${fmt.time(a.end)}</td><td>${canPlan() ? `<button class="btn sm danger" data-delap="${a.id}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Not planned yet</div>'}</div></div></div>`;
-      await customerObjectSelects($('#wf'), w);
+      await customerObjectSelects($('#wf'), w, { create: true });
       $('#wf').onsubmit = async (e) => {
         e.preventDefault(); const d = readForm($('#wf')); delete d.mech;
         d.mechanic_ids = $$('[name=mech]:checked', $('#wf')).map((c) => Number(c.value)); d.customer_id = d.customer_id || null; d.object_id = d.object_id || null;

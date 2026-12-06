@@ -169,11 +169,13 @@ route(/^#\/holds$/, async () => {
 });
 
 // ---------- import ----------
-route(/^#\/import$/, async () => {
+route(/^#\/import(?:\?(.*))?$/, async (query) => {
   const el = page('Import data', '');
   const LABEL = { customers: 'Customers / relations', objects: 'Objects / locations', items: 'Items / articles', workorders: 'Work orders' };
+  const forced = LABEL[qs(query).entity] ? qs(query).entity : null;
   el.innerHTML = `<div class="panel"><h2>1. Choose a file</h2><p class="small muted">Excel (.xlsx) or CSV exported from your current system (for example Admicom, Admicon, Excel lists, other planning software). Use one file per type: customers, objects, items or work orders. Import customers first, so objects and work orders can be linked to them.</p>
     <div class="dropzone" id="idz">📥 <b>Drop an .xlsx or .csv file here</b> or click to choose<input type="file" id="iin" class="hidden" accept=".xlsx,.csv,.txt"></div>
+    ${forced ? `<p class="small" id="ifHint"><b>Importing ${esc(LABEL[forced].toLowerCase())}.</b> Drop your ${esc(LABEL[forced].toLowerCase())} file above — you can change the type in the next step if needed.</p>` : ''}
     <p class="small">Empty templates: ${Object.entries(LABEL).map(([k, l]) => `<a href="/api/import/template/${k}">${l}</a>`).join(' · ')}</p></div><div id="step2"></div>`;
   let pv = null;
   const show = () => {
@@ -192,7 +194,7 @@ route(/^#\/import$/, async () => {
     $('#itest').onclick = async () => result(await api.post('/api/import/run', body(true)).catch(fail));
     $('#igo').onclick = async () => { if (await confirmBox(`Import ${pv.total} rows as ${LABEL[$('#ient').value].toLowerCase()}?`, 'Import')) { const r = await api.post('/api/import/run', body(false)).catch(fail); if (r) { result(r); toast('Import finished', 'ok'); invalidate('customers'); } } };
   };
-  const upload = async (file) => { const fd = new FormData(); fd.append('file', file); pv = await api('POST', '/api/import/preview', fd); show(); };
+  const upload = async (file) => { const fd = new FormData(); fd.append('file', file); pv = await api('POST', '/api/import/preview', fd); if (forced) pv.entity = forced; show(); };
   const dz = $('#idz'), inp = $('#iin');
   dz.onclick = () => inp.click(); inp.onchange = () => upload(inp.files[0]).catch(fail);
   dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over');
