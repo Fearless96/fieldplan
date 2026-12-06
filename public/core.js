@@ -205,7 +205,9 @@ async function router() {
   for (const fn of cleanups.splice(0)) { try { fn(); } catch {} }
   const h = location.hash || '';
   const isMech = ME.role === 'mechanic';
-  if (!h || h === '#/' || (isMech && !h.startsWith('#/m/'))) { location.hash = isMech ? '#/m/agenda' : (NAV.find((n) => n.href && (!n.perm || can(...n.perm)) && (!n.roles || n.roles.includes(ME.role)))?.href || '#/m/agenda'); return; }
+  // the order-picking station is a shared warehouse terminal: anyone granted "picking" may open it, even a mechanic
+  const mechAllowed = (hh) => hh.startsWith('#/m/') || (hh.startsWith('#/picking') && can('picking'));
+  if (!h || h === '#/' || (isMech && !mechAllowed(h))) { location.hash = isMech ? '#/m/agenda' : (NAV.find((n) => n.href && (!n.perm || can(...n.perm)) && (!n.roles || n.roles.includes(ME.role)))?.href || '#/m/agenda'); return; }
   for (const [re, fn] of routes) {
     const m = h.match(re);
     if (m) {
@@ -262,7 +264,7 @@ const NAV = [
   { href: '#/bank', ico: '🏦', label: 'Bank', perm: ['bank'] },
   { href: '#/holds', ico: '⛔', label: 'Payment holds', perm: ['customers.hold'] }, { href: '#/letters', ico: '📄', label: 'Payment letters', perm: ['letters'] },
   { sec: 'Knowledge' }, { href: '#/manuals', ico: '📖', label: 'Manuals' }, { href: '#/vault', ico: '🔐', label: 'Password vault', perm: ['vault.view'] },
-  { sec: 'Data' }, { href: '#/items', ico: '📦', label: 'Item database' }, { href: '#/inventory', ico: '🏷', label: 'Inventory', perm: ['inventory', 'items.edit'] }, { href: '#/templates', ico: '🎨', label: 'Layouts & templates', perm: ['templates.edit'] },
+  { sec: 'Data' }, { href: '#/items', ico: '📦', label: 'Item database' }, { href: '#/inventory', ico: '🏷', label: 'Inventory', perm: ['inventory', 'items.edit'] }, { href: '#/picking', ico: '📷', label: 'Order picking', perm: ['picking'] }, { href: '#/templates', ico: '🎨', label: 'Layouts & templates', perm: ['templates.edit'] },
   { href: '#/datasheets', ico: '📋', label: 'Data sheets & forms', perm: ['measurements.edit'] }, { href: '#/import', ico: '📥', label: 'Import data', perm: ['import'] }, { href: '#/archive', ico: '🗄', label: 'Archive', perm: ['archive'] },
   { sec: 'System', roles: ['admin'] }, { href: '#/users', ico: '🔑', label: 'Users & permissions', roles: ['admin'] }, { href: '#/backups', ico: '💾', label: 'Backups', roles: ['admin'] }, { href: '#/remote', ico: '🌍', label: 'Remote access', roles: ['admin'] }, { href: '#/updates', ico: '🔄', label: 'Updates', roles: ['admin'] }, { href: '#/settings', ico: '⚙', label: 'Settings', roles: ['admin'] }
 ];

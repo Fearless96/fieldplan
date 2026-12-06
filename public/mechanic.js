@@ -44,9 +44,11 @@ route(/^#\/m\/profile$/, async () => {
     <div class="m-card"><b>🔐 Signed in until</b><div style="font-size:16px;margin-top:4px">${ME.session_expires ? fmt.dayName(new Date(ME.session_expires)) + ', ' + new Date(ME.session_expires).toTimeString().slice(0, 5) : '—'}</div>
       <div class="small muted">You stay signed in on this device until then. After that you are asked to sign in once again.</div></div>
     <div class="m-card"><b>Appearance</b><div class="flex" style="margin-top:6px">${langSelect()}${themeSelect()}</div></div>
+    ${can('picking') ? `<div class="m-card col"><b>📷 Order picking</b><div class="small muted">Scan work orders and items to pick stock from the warehouse.</div><button class="btn" id="pkBadgeM">My scan badge</button><a class="btn primary" href="#/picking">Open picking station</a></div>` : ''}
     <div class="m-card col"><button class="btn primary" onclick="installApp()">📲 Install FieldPlan as app on this phone</button><button class="btn" id="pw">Change password</button><button class="btn danger" id="lo">Log out</button></div>
     <p class="small muted">Tip: add this page to your home screen (browser menu → “Add to Home screen”) to use FieldPlan like an app.</p></div>`;
   $('#pw').onclick = changePassword; $('#lo').onclick = logout;
+  const pkb = $('#pkBadgeM'); if (pkb) pkb.onclick = () => badgeDialog(ME.id);
 });
 
 // Downscale big phone photos before upload (saves mobile data)

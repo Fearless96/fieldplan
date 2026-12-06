@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.17.0
+- Barcode order-picking & warehouse scanning. A new **Order picking** screen (Data → Order picking) turns any computer, tablet or phone into a picking station:
+  - **It knows who is picking.** Every employee has a personal scan badge (a QR code). The picker scans their badge first, so each pick and return is recorded under their name. Open **My scan badge** to show or print yours; the administrator can print badges for everyone and make a new code if a card is lost
+  - **Every work order has its own code.** Scan a work order’s QR (on the printed picking list, or straight from the work order with **📷 Order picking**) to open its picking list — the materials to pick, with warehouse locations, how many are needed and how many are already picked
+  - **Scan to pick, scan to return.** Scan each item’s own barcode/EAN, or the FieldPlan label, to pick it off the shelf; switch to **Return** to put items back. A wrong scan can be undone
+  - **The stock updates itself.** Each scan books the real stock straight away, through the same audited stock history as the Inventory screen — and order picking takes over as the single source of truth for a work order, so an item is never counted twice with the automatic material deduction
+  - **Works with the 10 most-used scanners** (Zebra DS2208/LS2208, Honeywell Voyager/Xenon, Datalogic QuickScan/Gryphon, Inateck, NETUM, Tera, Eyoyo) and any other USB/Bluetooth “keyboard-wedge” scanner — no driver or setup. No scanner? Use the device **camera**
+  - **Printable picking list** with the work-order QR at the top and a scannable code next to every item, plus a tick box
+  - **Connect any inventory system.** The administrator can mirror every pick and return to any external inventory or warehouse system by its webhook URL (the API key is sent as a Bearer token, stored safely and never shown again)
+  - **Per role / per person.** Order picking is a permission: on by default for the office, allround office worker, administration and planner roles, and the administrator can switch it on for anyone — including a mechanic, who then gets it in the mechanic app
+
 ## 1.16.0
 - Refresh button on every screen: a **↻ Refresh** button in the top-right reloads all the information on the page you are looking at — in any window, including a popped-out window on a second monitor. It re-fetches the data without a full restart, so you stay on the same screen and see the latest figures, appointments, messages or statuses straight away
 

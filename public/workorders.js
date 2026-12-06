@@ -65,6 +65,7 @@ route(/^#\/workorders\/(\d+)(?:\?(.*))?$/, async (id, query) => {
   let activeTab = qs(query).tab || 'overview';
   const el = page(`${esc(w.number)} — ${esc(w.title)}`,
     `<a class="btn" target="_blank" href="/print/workorder/${w.id}">🖨 Work order (customer copy)</a><a class="btn" target="_blank" href="/print/workorder/${w.id}?photos=1">🖨 with photos</a>
+     ${can('picking') ? `<a class="btn" data-perm="picking" href="#/picking?wo=${w.id}">📷 Order picking</a>` : ''}
      ${can('invoices.view') && w.invoice ? `<a class="btn" href="#/invoices/${w.invoice.id}">Invoice ${esc(w.invoice.number)}</a>` : ''}${canFinance() && !w.invoice_id ? (w.invoice ? `<a class="btn" href="#/invoices/${w.invoice.id}">Invoice ${esc(w.invoice.number)}</a>` : '<button class="btn orange" id="mkInv">💶 Create invoice</button>') : ''}
      <select id="stSel" style="width:auto" ${can('workorders.edit') ? '' : 'disabled'}>${WO_STATUSES.map((s) => `<option value="${s}" ${s === w.status ? 'selected' : ''}>${STATUS_LABEL[s]}</option>`).join('')}</select>
      ${can('delete') && can('workorders.edit') ? '<button class="btn danger" id="delWo">Delete</button>' : ''}`,

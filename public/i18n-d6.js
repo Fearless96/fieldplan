@@ -206,3 +206,62 @@ Refresh|Vernieuwen|Actualizar|Aktualisieren|Odśwież|Actualiser
 Page refreshed|Pagina vernieuwd|Página actualizada|Seite aktualisiert|Strona odświeżona|Page actualisée
 Refresh — reload all information on this page|Vernieuwen — alle informatie op deze pagina opnieuw laden|Actualizar — recarga toda la información de esta página|Aktualisieren — alle Informationen auf dieser Seite neu laden|Odśwież — wczytaj ponownie wszystkie informacje na tej stronie|Actualiser — recharger toutes les informations de cette page
 `);
+
+/* FieldPlan translations (10): order picking & barcode scanning. EN|NL|ES|DE|PL|FR */
+I18N_ADD(`
+Order picking|Orderpicken|Preparación de pedidos|Kommissionierung|Kompletacja zamówień|Préparation de commandes
+My scan badge|Mijn scanbadge|Mi credencial de escaneo|Mein Scan-Ausweis|Mój identyfikator do skanowania|Mon badge de scan
+Scanner & systems|Scanner en systemen|Escáner y sistemas|Scanner & Systeme|Skaner i systemy|Scanner et systèmes
+Scanner & inventory systems|Scanner en voorraadsystemen|Escáner y sistemas de inventario|Scanner & Lagersysteme|Skaner i systemy magazynowe|Scanner et systèmes de stock
+Picking as|Picken als|Preparando como|Kommissionieren als|Kompletuje jako|Préparation en tant que
+Scan your badge to start|Scan je badge om te starten|Escanea tu credencial para empezar|Zum Start Ausweis scannen|Zeskanuj identyfikator, aby zacząć|Scannez votre badge pour commencer
+So FieldPlan knows who is picking|Zodat FieldPlan weet wie er pickt|Para que FieldPlan sepa quién prepara|Damit FieldPlan weiß, wer kommissioniert|Aby FieldPlan wiedział, kto kompletuje|Pour que FieldPlan sache qui prépare
+It is me|Ik ben het|Soy yo|Ich bin es|To ja|C'est moi
+Scan a work order first|Scan eerst een werkbon|Escanea primero una orden de trabajo|Zuerst einen Auftrag scannen|Najpierw zeskanuj zlecenie|Scannez d'abord un ordre de travail
+Scan a work order first, then items|Scan eerst een werkbon, daarna artikelen|Escanea primero una orden, luego los artículos|Zuerst Auftrag, dann Artikel scannen|Najpierw zlecenie, potem artykuły|Scannez d'abord un ordre, puis les articles
+Picking for work order|Picken voor werkbon|Preparando para la orden|Kommissionierung für Auftrag|Kompletacja dla zlecenia|Préparation pour l'ordre
+Print list|Lijst afdrukken|Imprimir lista|Liste drucken|Drukuj listę|Imprimer la liste
+To pick|Te picken|Por preparar|Zu kommissionieren|Do skompletowania|À préparer
+Picked|Gepickt|Preparado|Kommissioniert|Skompletowano|Préparé
+picked|gepickt|preparado|kommissioniert|skompletowano|préparé
+not tracked|niet bijgehouden|sin seguimiento|nicht verfolgt|bez śledzenia|non suivi
+No materials on this work order yet — scan items to add picks.|Nog geen materiaal op deze werkbon — scan artikelen om picks toe te voegen.|Aún no hay materiales en esta orden — escanea artículos para añadir.|Noch kein Material auf diesem Auftrag — Artikel scannen.|Brak materiałów w tym zleceniu — zeskanuj artykuły.|Aucun matériel sur cet ordre — scannez des articles.
+Recent scans|Recente scans|Escaneos recientes|Letzte Scans|Ostatnie skany|Scans récents
+Pick|Pick|Preparar|Kommissionieren|Kompletuj|Préparer
+Return|Retour|Devolver|Rückgabe|Zwrot|Retour
+Pick one|Eén picken|Preparar uno|Einen kommissionieren|Skompletuj jeden|Préparer un
+Return one|Eén retour|Devolver uno|Einen zurückgeben|Zwróć jeden|Retourner un
+Undo this scan|Deze scan ongedaan maken|Deshacer este escaneo|Diesen Scan rückgängig|Cofnij ten skan|Annuler ce scan
+Undo this scan and correct the stock?|Deze scan ongedaan maken en de voorraad corrigeren?|¿Deshacer este escaneo y corregir el stock?|Diesen Scan rückgängig machen und Bestand korrigieren?|Cofnąć ten skan i skorygować stan?|Annuler ce scan et corriger le stock ?
+Undo|Ongedaan maken|Deshacer|Rückgängig|Cofnij|Annuler
+Scan undone|Scan ongedaan gemaakt|Escaneo deshecho|Scan rückgängig gemacht|Skan cofnięty|Scan annulé
+That badge belongs to a disabled account|Die badge hoort bij een geblokkeerd account|Esa credencial pertenece a una cuenta desactivada|Dieser Ausweis gehört zu einem deaktivierten Konto|Ten identyfikator należy do wyłączonego konta|Ce badge appartient à un compte désactivé
+Unknown code — not a badge, work order or item|Onbekende code — geen badge, werkbon of artikel|Código desconocido — ni credencial, orden ni artículo|Unbekannter Code — kein Ausweis, Auftrag oder Artikel|Nieznany kod — to nie identyfikator, zlecenie ani artykuł|Code inconnu — ni badge, ni ordre, ni article
+Returned|Geretourneerd|Devuelto|Zurückgegeben|Zwrócono|Retourné
+This device/browser has no built-in barcode camera. Use a USB scanner or type the code.|Dit apparaat/deze browser heeft geen ingebouwde barcodecamera. Gebruik een USB-scanner of typ de code.|Este dispositivo/navegador no tiene cámara de códigos. Usa un escáner USB o escribe el código.|Dieses Gerät/Browser hat keine Barcode-Kamera. USB-Scanner nutzen oder Code eingeben.|To urządzenie/przeglądarka nie ma kamery kodów. Użyj skanera USB lub wpisz kod.|Cet appareil/navigateur n'a pas de caméra code-barres. Utilisez un scanner USB ou saisissez le code.
+Could not open the camera|Kan de camera niet openen|No se pudo abrir la cámara|Kamera konnte nicht geöffnet werden|Nie można otworzyć kamery|Impossible d'ouvrir la caméra
+Scan badge|Scanbadge|Credencial de escaneo|Scan-Ausweis|Identyfikator|Badge de scan
+Print badge|Badge afdrukken|Imprimir credencial|Ausweis drucken|Drukuj identyfikator|Imprimer le badge
+New code|Nieuwe code|Nuevo código|Neuer Code|Nowy kod|Nouveau code
+New badge code made|Nieuwe badgecode gemaakt|Nuevo código de credencial creado|Neuer Ausweiscode erstellt|Utworzono nowy kod identyfikatora|Nouveau code de badge créé
+Scan this at the picking station to sign in as the picker. Print it and keep it on a card or by the door.|Scan dit bij het pickstation om in te loggen als picker. Druk het af en bewaar het op een kaart of bij de deur.|Escanéalo en la estación para identificarte como preparador. Imprímelo y guárdalo en una tarjeta o junto a la puerta.|Am Kommissionierplatz scannen, um sich als Kommissionierer anzumelden. Drucken und auf einer Karte oder an der Tür aufbewahren.|Zeskanuj to na stacji, aby zalogować się jako kompletujący. Wydrukuj i trzymaj na karcie lub przy drzwiach.|Scannez-le au poste pour vous identifier comme préparateur. Imprimez-le et gardez-le sur une carte ou près de la porte.
+Make a new code? The old badge will stop working.|Nieuwe code maken? De oude badge werkt dan niet meer.|¿Crear un nuevo código? La credencial antigua dejará de funcionar.|Neuen Code erstellen? Der alte Ausweis funktioniert dann nicht mehr.|Utworzyć nowy kod? Stary identyfikator przestanie działać.|Créer un nouveau code ? L'ancien badge ne fonctionnera plus.
+Your barcode scanner|Je barcodescanner|Tu escáner de códigos|Ihr Barcode-Scanner|Twój skaner kodów|Votre scanner code-barres
+Scanning updates the stock automatically (recommended)|Scannen werkt de voorraad automatisch bij (aanbevolen)|El escaneo actualiza el stock automáticamente (recomendado)|Scannen aktualisiert den Bestand automatisch (empfohlen)|Skanowanie automatycznie aktualizuje stan (zalecane)|Le scan met à jour le stock automatiquement (recommandé)
+Connect an external inventory system|Koppel een extern voorraadsysteem|Conectar un sistema de inventario externo|Externes Lagersystem verbinden|Połącz zewnętrzny system magazynowy|Connecter un système de stock externe
+Mirror every pick/return to any other inventory or warehouse system by its webhook URL. The API key is stored safely and never shown again.|Spiegel elke pick/retour naar elk ander voorraad- of magazijnsysteem via de webhook-URL. De API-sleutel wordt veilig bewaard en nooit meer getoond.|Refleja cada preparación/devolución a cualquier otro sistema mediante su URL de webhook. La clave API se guarda de forma segura y no se vuelve a mostrar.|Jede Kommissionierung/Rückgabe über die Webhook-URL an ein beliebiges anderes System spiegeln. Der API-Schlüssel wird sicher gespeichert und nie wieder angezeigt.|Odzwierciedlaj każdą kompletację/zwrot do dowolnego innego systemu przez adres webhook. Klucz API jest bezpiecznie przechowywany i nigdy więcej nie pokazywany.|Reflétez chaque préparation/retour vers tout autre système via son URL webhook. La clé API est stockée en sécurité et n'est plus jamais affichée.
+Add a system|Systeem toevoegen|Añadir un sistema|System hinzufügen|Dodaj system|Ajouter un système
+Add inventory system|Voorraadsysteem toevoegen|Añadir sistema de inventario|Lagersystem hinzufügen|Dodaj system magazynowy|Ajouter un système de stock
+Edit connection|Koppeling bewerken|Editar conexión|Verbindung bearbeiten|Edytuj połączenie|Modifier la connexion
+No external systems connected|Geen externe systemen gekoppeld|Ningún sistema externo conectado|Keine externen Systeme verbunden|Brak połączonych systemów zewnętrznych|Aucun système externe connecté
+Remove this connection?|Deze koppeling verwijderen?|¿Eliminar esta conexión?|Diese Verbindung entfernen?|Usunąć to połączenie?|Supprimer cette connexion ?
+key set|sleutel ingesteld|clave configurada|Schlüssel gesetzt|klucz ustawiony|clé définie
+Webhook URL|Webhook-URL|URL de webhook|Webhook-URL|Adres webhook|URL webhook
+API key|API-sleutel|Clave API|API-Schlüssel|Klucz API|Clé API
+leave empty to keep the current key|laat leeg om de huidige sleutel te behouden|déjalo vacío para mantener la clave actual|leer lassen, um den aktuellen Schlüssel zu behalten|zostaw puste, aby zachować obecny klucz|laisser vide pour garder la clé actuelle
+Send scans to this system|Scans naar dit systeem sturen|Enviar escaneos a este sistema|Scans an dieses System senden|Wysyłaj skany do tego systemu|Envoyer les scans à ce système
+FieldPlan sends a small JSON message (item, quantity, pick or return, work order, who) to this URL on every scan. The API key is sent as a Bearer token and is never shown again.|FieldPlan stuurt bij elke scan een klein JSON-bericht (artikel, aantal, pick of retour, werkbon, wie) naar deze URL. De API-sleutel wordt als Bearer-token meegestuurd en nooit meer getoond.|FieldPlan envía un pequeño mensaje JSON (artículo, cantidad, preparación o devolución, orden, quién) a esta URL en cada escaneo. La clave API se envía como token Bearer y no se vuelve a mostrar.|FieldPlan sendet bei jedem Scan eine kleine JSON-Nachricht (Artikel, Menge, Kommissionierung oder Rückgabe, Auftrag, wer) an diese URL. Der API-Schlüssel wird als Bearer-Token gesendet und nie wieder angezeigt.|FieldPlan wysyła przy każdym skanie małą wiadomość JSON (artykuł, ilość, kompletacja lub zwrot, zlecenie, kto) na ten adres. Klucz API jest wysyłany jako token Bearer i nigdy więcej nie pokazywany.|FieldPlan envoie à chaque scan un petit message JSON (article, quantité, préparation ou retour, ordre, qui) à cette URL. La clé API est envoyée comme jeton Bearer et n'est plus jamais affichée.
+On|Aan|Activado|Ein|Wł.|Activé
+Off|Uit|Desactivado|Aus|Wył.|Désactivé
+Open picking station|Pickstation openen|Abrir estación de preparación|Kommissionierplatz öffnen|Otwórz stację kompletacji|Ouvrir le poste de préparation
+`);

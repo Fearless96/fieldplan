@@ -1061,6 +1061,7 @@ require('./lib/dunning').register(app, ctx);
 require('./lib/custforms').register(app, ctx);
 require('./lib/archive').register(app, ctx);
 require('./lib/inventory').register(app, ctx);
+require('./lib/picking').register(app, ctx);
 require('./lib/lastchange').register(app, ctx);
 
 // SPA fallback
