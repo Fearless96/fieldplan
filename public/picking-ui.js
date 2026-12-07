@@ -18,6 +18,23 @@ function beep(okk = true) {
   } catch {}
 }
 
+// Load the bundled ZXing decoder once, on demand (not on every page load). It is in the service-worker
+// cache, so this also works offline. Returns the global ZXing object, or rejects if it cannot be loaded.
+let _zxingPromise = null;
+function loadZXing() {
+  if (window.ZXing) return Promise.resolve(window.ZXing);
+  if (_zxingPromise) return _zxingPromise;
+  _zxingPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = '/vendor/zxing.min.js';
+    s.async = true;
+    s.onload = () => (window.ZXing ? resolve(window.ZXing) : reject(new Error('ZXing missing')));
+    s.onerror = () => { _zxingPromise = null; reject(new Error('ZXing load failed')); };
+    document.head.appendChild(s);
+  });
+  return _zxingPromise;
+}
+
 route(/^#\/picking(?:\?(.*))?$/, async (query) => {
   const el = page('Order picking', '<button class="btn sm" id="pkBadge">My scan badge</button><button class="btn sm" id="pkCfg" data-perm="inventory items.edit">Scanner & systems</button>');
   const state = { operator: null, wo: null, mode: 'pick', busy: false };
@@ -34,7 +51,7 @@ route(/^#\/picking(?:\?(.*))?$/, async (query) => {
         </div>
         <div class="pk-box">
           <input id="scanBox" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Scan a badge, work order or item — or type a code and press Enter">
-          <button class="btn" id="pkCam" title="Use the device camera to scan">📷 <span>Camera</span></button>
+          <button class="btn" id="pkCam" title="Use the phone, tablet or webcam camera to scan">📷 <span>Camera</span></button>
         </div>
         <div class="pk-hint small muted">${esc(scanner.name)}${scanner.hint ? ' — ' + esc(scanner.hint) : ''}</div>
         <div id="pkCamWrap" class="pk-cam hidden"><video id="pkVideo" playsinline muted></video><button class="btn sm" id="pkCamStop">Stop camera</button></div>
@@ -133,24 +150,49 @@ route(/^#\/picking(?:\?(.*))?$/, async (query) => {
   el.onclick = (e) => { if (!e.target.closest('button,a,input')) focusBox(); };
   focusBox();
 
-  // ---- camera (BarcodeDetector) ----
+  // ---- camera ----
+  // Two decoders. On Android Chrome the browser's own fast BarcodeDetector is used. On iPhone/iPad (Safari has
+  // no BarcodeDetector) and any other browser, a bundled ZXing decoder is loaded instead, so scanning with the
+  // phone camera works everywhere — including offline, because the decoder is cached by the service worker.
   let camOn = false, stream = null, detector = null, rafId = 0, lastCam = { code: '', t: 0 };
+  let zxReader = null;
+  const gotCode = (code) => { const now = Date.now(); if (code && (code !== lastCam.code || now - lastCam.t > 1500)) { lastCam = { code, t: now }; doScan({ code }); } };
   async function startCam() {
-    if (!('BarcodeDetector' in window)) { toast(tr('This device/browser has no built-in barcode camera. Use a USB scanner or type the code.'), 'error'); return; }
+    $('#pkCam', el).disabled = true;
     try {
-      detector = detector || new window.BarcodeDetector({ formats: ['qr_code', 'ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'itf'] });
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      const v = $('#pkVideo', el); v.srcObject = stream; await v.play();
-      camOn = true; $('#pkCamWrap', el).classList.remove('hidden');
-      const tick = async () => {
-        if (!camOn) return;
-        try { const codes = await detector.detect(v); if (codes && codes[0]) { const c = codes[0].rawValue; const now = Date.now(); if (c && (c !== lastCam.code || now - lastCam.t > 1500)) { lastCam = { code: c, t: now }; doScan({ code: c }); } } } catch {}
-        rafId = requestAnimationFrame(tick);
-      };
-      tick();
-    } catch (e) { toast(tr('Could not open the camera') + ': ' + (e.message || e), 'error'); }
+      if ('BarcodeDetector' in window) {
+        detector = detector || new window.BarcodeDetector({ formats: ['qr_code', 'ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'itf'] });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const v = $('#pkVideo', el); v.srcObject = stream; await v.play();
+        camOn = true; $('#pkCamWrap', el).classList.remove('hidden');
+        const tick = async () => {
+          if (!camOn) return;
+          try { const codes = await detector.detect(v); if (codes && codes[0]) gotCode(codes[0].rawValue); } catch {}
+          rafId = requestAnimationFrame(tick);
+        };
+        tick();
+      } else {
+        // phone camera fallback (iOS Safari and others): bundled ZXing decoder
+        const ZX = await loadZXing().catch(() => null);
+        if (!ZX) { toast(tr('Could not load the camera scanner. Use a USB scanner or type the code.'), 'error'); return; }
+        zxReader = zxReader || new ZX.BrowserMultiFormatReader();
+        const v = $('#pkVideo', el);
+        camOn = true; $('#pkCamWrap', el).classList.remove('hidden');
+        await zxReader.decodeFromConstraints({ video: { facingMode: 'environment' } }, v, (result) => { if (result) gotCode(result.getText ? result.getText() : result.text); });
+        stream = v.srcObject || null;
+      }
+    } catch (e) {
+      camOn = false; $('#pkCamWrap', el).classList.add('hidden');
+      toast(tr('Could not open the camera') + ': ' + (e && (e.message || e.name) || e), 'error');
+    } finally { $('#pkCam', el).disabled = false; }
   }
-  function stopCam() { camOn = false; cancelAnimationFrame(rafId); if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } $('#pkCamWrap', el).classList.add('hidden'); focusBox(); }
+  function stopCam() {
+    camOn = false; cancelAnimationFrame(rafId);
+    try { if (zxReader) zxReader.reset(); } catch {}
+    const v = $('#pkVideo', el); if (v) { try { if (v.srcObject) v.srcObject.getTracks().forEach((t) => t.stop()); } catch {} v.srcObject = null; }
+    if (stream) { try { stream.getTracks().forEach((t) => t.stop()); } catch {} stream = null; }
+    $('#pkCamWrap', el).classList.add('hidden'); focusBox();
+  }
   $('#pkCam', el).onclick = () => (camOn ? stopCam() : startCam());
   $('#pkCamStop', el).onclick = stopCam;
   onCleanup(stopCam);
@@ -171,13 +213,23 @@ route(/^#\/picking(?:\?(.*))?$/, async (query) => {
 async function badgeDialog(userId) {
   let b; try { b = await api.get('/api/users/' + userId + '/badge'); } catch (e) { return fail(e); }
   const isAdmin = ME.role === 'admin';
-  modal({
+  const m = modal({
     title: tr('Scan badge') + ' — ' + b.name,
-    body: `<div class="pk-badge-card"><img src="${b.qr}" alt="badge QR" style="width:220px;height:220px"><div class="pk-badge-code">${esc(b.badge_code)}</div>
-      <p class="small muted">${tr('Scan this at the picking station to sign in as the picker. Print it and keep it on a card or by the door.')}</p></div>`,
+    body: `<div class="pk-badge-card"><img src="${b.qr}" alt="badge QR" style="width:200px;height:200px">
+      ${b.barcode ? `<img src="${b.barcode}" alt="badge barcode" class="pk-badge-bar">` : ''}
+      <div class="pk-badge-code">${esc(b.badge_code)}</div>
+      <p class="small muted">${tr('Scan this at the picking station to sign in as the picker. The QR and the barcode both hold the same scanner ID, so the same card works with a phone camera, a 2D scanner or a 1D laser — and in another system that knows this ID.')}</p>
+      ${isAdmin ? `<div class="pk-badge-set"><label class="fld"><span>${tr('Scanner ID (use the person’s ID from your other system, or keep the automatic one)')}</span>
+        <div class="flex"><input id="pkBadgeCode" value="${esc(b.badge_code)}" maxlength="40" style="flex:1"><button class="btn sm" id="pkBadgeSave">${tr('Save')}</button></div></label></div>` : ''}</div>`,
     buttons: [{ label: tr('Close') }, { label: '🖨 ' + tr('Print badge'), onClick: () => window.open('/print/badge/' + userId, '_blank') },
       ...(isAdmin ? [{ label: tr('New code'), cls: 'danger', onClick: async (c) => { if (!(await confirmBox(tr('Make a new code? The old badge will stop working.'), tr('New code'), 'danger'))) return; await api.post('/api/users/' + userId + '/badge/reset', {}); c(); toast(tr('New badge code made'), 'ok'); badgeDialog(userId); } }] : [])]
   });
+  const save = $('#pkBadgeSave', m.el);
+  if (save) save.onclick = async () => {
+    const code = $('#pkBadgeCode', m.el).value.trim();
+    if (code === b.badge_code) { toast(tr('No change'), 'ok'); return; }
+    try { await api.put('/api/users/' + userId + '/badge', { badge_code: code }); m.close(); toast(tr('Scanner ID saved'), 'ok'); badgeDialog(userId); } catch (e) { fail(e); }
+  };
 }
 
 // choose the scanner model + manage external inventory connectors (admin)

@@ -90,6 +90,7 @@ route(/^#\/workorders\/(\d+)(?:\?(.*))?$/, async (id, query) => {
   el.innerHTML = `${holdBanner(w.customer_on_hold, w.customer?.name)}<div class="tabs" id="t"></div><div id="tc"></div>`;
   const reload = async () => { w = await api.get('/api/workorders/' + id); drawTabs(); show(activeTab); };
   const drawTabs = () => tabs($('#t'), [['overview', 'General'], ['report', 'Work report', w.entries.length], ['materials', 'Materials', w.materials.length],
+    ...(can('picking') ? [['pick', '📦 Picking', w.materials.length]] : []),
     ['meas', 'Data sheets', w.measurements.length], ...(can('chat') ? [['chat', '💬 Chat']] : []), ['files', 'Photos & attachments', w.attachments.length], ['sign', 'Customer signature' + (w.signed_at ? ' ✓' : '')], ['history', 'Location history'], ['log', 'Log']], activeTab, (k) => { activeTab = k; show(k); });
 
   const show = async (k) => {
@@ -118,6 +119,7 @@ route(/^#\/workorders\/(\d+)(?:\?(.*))?$/, async (id, query) => {
     }
     if (k === 'report') drawReport(tc, w, reload);
     if (k === 'materials') drawMaterials(tc, w, reload);
+    if (k === 'pick') drawPicking(tc, w);
     if (k === 'chat') {
       tc.innerHTML = '<div class="panel flush chat-main" style="height:calc(100vh - 230px)"><div class="chat-body" id="woc"></div></div>';
       const r = await api.post(`/api/workorders/${w.id}/chat`);
@@ -226,4 +228,37 @@ function drawMaterials(tc, w, reload) {
   $('#addDb').onclick = async () => { const it = await pickItem(); if (it) { await api.post(`/api/workorders/${w.id}/materials`, { item_id: it.id, qty: it.qty }); reload(); } };
   $('#addFree').onclick = () => modal({ title: 'Free material line', body: `<form>${formHtml([{ name: 'description', label: 'Description', wide: true }, { name: 'qty', label: 'Qty', type: 'number', value: 1 }, { name: 'unit', label: 'Unit', value: 'pcs' }, { name: 'unit_price', label: 'Price', type: 'number', value: 0 }, { name: 'vat_rate', label: 'VAT %', type: 'number', value: SETTINGS.default_vat }])}</form>`,
     buttons: [{ label: 'Cancel' }, { label: 'Add', cls: 'primary', onClick: async (c, m) => { await api.post(`/api/workorders/${w.id}/materials`, readForm($('form', m))); c(); reload(); } }] });
+}
+
+// The picking / scan list is built automatically from the materials on this work order, so the warehouse can
+// grab and scan straight away. Shows each item's scan code and shelf location, how much to pick and what is
+// already picked, the work-order QR to open it at the station, and buttons to print or open the scan station.
+async function drawPicking(tc, w) {
+  tc.innerHTML = '<div class="panel">Loading…</div>';
+  let pl; try { pl = await api.get('/api/workorders/' + w.id + '/picklist'); } catch (e) { return fail(e); }
+  const lines = pl.lines || [];
+  const toPick = lines.reduce((a, l) => a + (l.need || 0), 0), picked = lines.reduce((a, l) => a + (l.picked || 0), 0);
+  const trackedKnown = lines.filter((l) => l.tracked && l.stock != null && l.need > l.stock);
+  tc.innerHTML = `<div class="panel pk-wo">
+    <div class="pk-wo-head"><div><div class="small muted">${tr('Ready-made scan list — grab and scan')}</div>
+      <h2>${esc(w.number)} — ${esc(w.title || '')}</h2>
+      <div class="muted">${fmt.num(picked)} / ${fmt.num(toPick)} ${tr('picked')} · ${lines.length} ${tr('item lines')}</div></div>
+      <div class="pk-wo-side" style="text-align:center">
+        ${pl.qr ? `<img src="${pl.qr}" alt="work order QR" style="width:110px;height:110px"><div class="small muted" style="font-family:monospace">FP-WO-${w.id}</div>` : ''}
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+          <a class="btn sm primary" href="#/picking?wo=${w.id}">📷 ${tr('Open scan station')}</a>
+          <a class="btn sm" href="/print/picklist/${w.id}" target="_blank">🖨 ${tr('Print pick list')}</a></div></div></div>
+    ${trackedKnown.length ? `<div class="pk-warn">⚠ ${tr('Not enough in stock for')}: ${trackedKnown.map((l) => esc(l.name)).join(', ')}</div>` : ''}
+    <table class="list pk-lines"><thead><tr><th>${tr('Item')}</th><th>${tr('Scan code')}</th><th>${tr('Location')}</th><th class="r">${tr('To pick')}</th><th class="r">${tr('Picked')}</th><th class="r">${tr('Stock')}</th></tr></thead>
+      <tbody>${lines.map((l) => {
+        const done = l.need > 0 && l.picked >= l.need;
+        return `<tr class="${done ? 'pk-done' : ''} ${l.extra ? 'pk-extra' : ''}">
+          <td><b>${esc(l.name)}</b></td>
+          <td class="small" style="font-family:monospace">${esc(l.ean || l.code || l.label)}</td>
+          <td class="small">${l.location ? '📍 ' + esc(l.location) : '<span class="muted">—</span>'}</td>
+          <td class="r">${l.need ? fmt.num(l.need) : '<span class="muted">—</span>'} <span class="small muted">${esc(l.unit || '')}</span></td>
+          <td class="r"><b>${fmt.num(l.picked)}</b>${done ? ' ✓' : ''}</td>
+          <td class="r small">${l.tracked ? fmt.num(l.stock) : '<span class="muted">' + tr('not tracked') + '</span>'}</td></tr>`;
+      }).join('') || `<tr><td colspan="6" class="empty">${tr('No materials on this work order yet — add materials and they appear here ready to pick.')}</td></tr>`}</tbody></table>
+    <p class="small muted">${tr('This list is made automatically from the materials on this work order. Print it or open the scan station, scan the work-order code above, then scan each item as you grab it — the stock updates automatically.')}</p></div>`;
 }

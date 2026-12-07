@@ -6,16 +6,30 @@ const ARCHIVE_URL = { workorder: '#/workorders/', quote: '#/quotes/', invoice: '
 
 route(/^#\/archive(?:\?(.*))?$/, async (query) => {
   let type = new URLSearchParams(query || '').get('type') || 'workorder';
+  let folder = 'all'; // 'all' | 'none' | <folder id>
   const el = page('Archive', '<button class="btn" id="arRun">🗄 Archive finished records now</button>');
-  el.innerHTML = `<p class="small muted">Archived records are hidden from the normal lists but stay complete: open them, print them or restore them with one click. Global search still finds them.</p>
-    <div class="tabs" id="arT"></div><div class="toolbar"><input id="arQ" placeholder="Search in the archive…" style="max-width:340px"></div><div id="arC"></div>`;
+  el.innerHTML = `<p class="small muted">Archived records are hidden from the normal lists but stay complete: open them, print them or restore them with one click. Global search still finds them. Make your own <b>folders</b> to group archived records (for example per year, project or reason).</p>
+    <div class="tabs" id="arT"></div><div class="ar-folders" id="arF"></div><div class="toolbar"><input id="arQ" placeholder="Search in the archive…" style="max-width:340px"></div><div id="arC"></div>`;
+  let folders = [];
   const load = async () => {
-    const r = await api.get(`/api/archive?type=${type}&q=${encodeURIComponent($('#arQ').value)}`);
+    const r = await api.get(`/api/archive?type=${type}&folder=${folder}&q=${encodeURIComponent($('#arQ').value)}`);
+    folders = r.folders || [];
     tabs($('#arT'), Object.entries(r.types).map(([k, l]) => [k, l, r.counts[k]]), type, (k) => { type = k; load(); });
-    $('#arC').innerHTML = `<div class="panel flush">${r.rows.length ? `<table class="list"><thead><tr><th>${esc(r.types[type])}</th><th>Customer</th><th>Status</th><th>Archived</th><th></th></tr></thead><tbody>
-      ${r.rows.map((x) => `<tr><td><a href="${ARCHIVE_URL[type]}${x.id}"><b>${esc(x.title)}</b></a></td><td>${esc(x.customer_name || '')}</td><td>${x.status ? (STATUS_LABEL[x.status] ? badge(x.status) : esc(x.status)) : ''}</td><td class="small">${fmt.dt(x.archived_at)}</td>
+    // folder chips: All · Unsorted · each custom folder · manage
+    const chip = (key, label, n, color) => `<button class="ar-chip ${folder == key ? 'on' : ''}" data-folder="${key}" ${color ? `style="--fc:${esc(color)}"` : ''}>${color ? '<span class="ar-dot"></span>' : ''}${esc(label)}${n != null ? ` <span class="ar-n">${n}</span>` : ''}</button>`;
+    $('#arF').innerHTML = chip('all', tr('All'), null) + chip('none', tr('Unsorted'), r.unsorted)
+      + folders.map((f) => chip(String(f.id), f.name, f.count, f.color)).join('')
+      + `<button class="ar-chip ar-add" id="arNewF" title="${tr('New folder')}">＋ ${tr('New folder')}</button>`
+      + (folders.length ? `<button class="ar-chip" id="arManage" title="${tr('Manage folders')}">⚙</button>` : '');
+    $$('[data-folder]', $('#arF')).forEach((b) => (b.onclick = () => { folder = b.dataset.folder; load(); }));
+    $('#arNewF').onclick = () => newFolder(load);
+    if ($('#arManage')) $('#arManage').onclick = () => manageFolders(folders, load);
+    const folderSel = (x) => `<select class="ar-move" data-id="${x.id}" title="${tr('Move to a folder')}"><option value="">${tr('Unsorted')}</option>${folders.map((f) => `<option value="${f.id}" ${x.archive_folder == f.id ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>`;
+    $('#arC').innerHTML = `<div class="panel flush">${r.rows.length ? `<table class="list"><thead><tr><th>${esc(r.types[type])}</th><th>Customer</th><th>Status</th><th>Folder</th><th>Archived</th><th></th></tr></thead><tbody>
+      ${r.rows.map((x) => `<tr><td><a href="${ARCHIVE_URL[type]}${x.id}"><b>${esc(x.title)}</b></a></td><td>${esc(x.customer_name || '')}</td><td>${x.status ? (STATUS_LABEL[x.status] ? badge(x.status) : esc(x.status)) : ''}</td><td>${folderSel(x)}</td><td class="small">${fmt.dt(x.archived_at)}</td>
       <td><button class="btn sm" data-restore="${x.id}">↩ Restore</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nothing archived here</div>'}</div>`;
     $$('[data-restore]').forEach((b) => (b.onclick = async () => { await api.post(`/api/archive/${type}/${b.dataset.restore}`, { archive: false }); toast('Restored', 'ok'); load(); }));
+    $$('.ar-move', $('#arC')).forEach((s) => (s.onchange = async () => { await api.post(`/api/archive/${type}/${s.dataset.id}/folder`, { folder_id: s.value || null }).catch(fail); toast(tr('Moved'), 'ok'); load(); }));
   };
   $('#arQ').oninput = debounce(load);
   $('#arRun').onclick = async () => {
@@ -26,6 +40,52 @@ route(/^#\/archive(?:\?(.*))?$/, async (query) => {
   };
   load();
 });
+
+const ARCHIVE_COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#db2777', '#64748b'];
+function folderForm(f) {
+  return `<label class="field"><span>${tr('Folder name')}</span><input id="afName" maxlength="60" value="${esc(f ? f.name : '')}" placeholder="${tr('e.g. 2025, Project X, Warranty')}"></label>
+    <div class="field"><span>${tr('Colour')}</span><div class="ar-colors">${ARCHIVE_COLORS.map((c) => `<button type="button" class="ar-cbtn ${((f && f.color) || ARCHIVE_COLORS[0]) === c ? 'on' : ''}" data-c="${c}" style="background:${c}"></button>`).join('')}</div></div>`;
+}
+function wireColors(root) {
+  let color = root.querySelector('.ar-cbtn.on')?.dataset.c || ARCHIVE_COLORS[0];
+  $$('.ar-cbtn', root).forEach((b) => (b.onclick = () => { $$('.ar-cbtn', root).forEach((x) => x.classList.remove('on')); b.classList.add('on'); color = b.dataset.c; }));
+  return () => color;
+}
+async function newFolder(done) {
+  const m = modal({ title: tr('New folder'), body: folderForm(null),
+    buttons: [{ label: tr('Cancel') }, { label: tr('Create'), cls: 'primary', onClick: async (close, bg) => {
+      const name = $('#afName', bg).value.trim();
+      if (!name) { toast(tr('Please enter a name'), 'error'); return; }
+      const color = bg.querySelector('.ar-cbtn.on')?.dataset.c || ARCHIVE_COLORS[0];
+      await api.post('/api/archive/folders', { name, color }).catch(fail);
+      close(); toast(tr('Folder created'), 'ok'); done();
+    } }] });
+  wireColors(m.el);
+  $('#afName', m.el).focus();
+}
+function manageFolders(folders, done) {
+  const m = modal({ title: tr('Manage folders'), wide: true,
+    body: `<table class="list"><tbody>${folders.map((f) => `<tr data-id="${f.id}"><td style="width:100%"><b>${esc(f.name)}</b> <span class="small muted">${f.count} ${tr('records')}</span></td>
+      <td><button class="btn sm" data-ren="${f.id}">✎ ${tr('Rename')}</button></td><td><button class="btn sm danger" data-del="${f.id}">🗑</button></td></tr>`).join('')}</tbody></table>`,
+    buttons: [{ label: tr('Close') }] });
+  $$('[data-ren]', m.el).forEach((b) => (b.onclick = () => {
+    const f = folders.find((x) => x.id == b.dataset.ren);
+    const rm = modal({ title: tr('Rename folder'), body: folderForm(f),
+      buttons: [{ label: tr('Cancel') }, { label: tr('Save'), cls: 'primary', onClick: async (close, bg) => {
+        const name = $('#afName', bg).value.trim();
+        if (!name) { toast(tr('Please enter a name'), 'error'); return; }
+        const color = bg.querySelector('.ar-cbtn.on')?.dataset.c || ARCHIVE_COLORS[0];
+        await api.put(`/api/archive/folders/${f.id}`, { name, color }).catch(fail);
+        close(); m.close(); toast(tr('Saved'), 'ok'); done();
+      } }] });
+    wireColors(rm.el);
+  }));
+  $$('[data-del]', m.el).forEach((b) => (b.onclick = async () => {
+    if (!(await confirmBox(tr('Delete this folder? The records in it are kept and move back to Unsorted.'), tr('Delete'), 'danger'))) return;
+    await api.del(`/api/archive/folders/${b.dataset.del}`).catch(fail);
+    m.close(); toast(tr('Folder deleted'), 'ok'); done();
+  }));
+}
 
 // archive / restore button + banner on the record itself
 new MutationObserver(() => {
