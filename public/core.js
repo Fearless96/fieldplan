@@ -147,6 +147,22 @@ window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change',
 // the user's own choice follows them to every device
 function adoptUserTheme() { if (ME?.prefs?.theme && ME.prefs.theme !== themePref()) setTheme(ME.prefs.theme, false); }
 
+// ---------- text size (5 steps; option 1 = the normal size) ----------
+const TEXT_SIZES = [['1', 'Normal', 1], ['2', 'Large', 1.12], ['3', 'Larger', 1.25], ['4', 'Extra large', 1.4], ['5', 'Biggest', 1.6]];
+function textSizePref() { try { return Number(localStorage.getItem('fp-textsize')) || 1; } catch { return 1; } }
+function applyTextSize(opt = textSizePref()) {
+  const row = TEXT_SIZES.find((t) => Number(t[0]) === Number(opt)) || TEXT_SIZES[0];
+  try { document.documentElement.style.zoom = row[2]; } catch {}
+  $$('.textsize-select').forEach((s) => (s.value = row[0]));
+}
+function setTextSize(opt, save = true) {
+  try { localStorage.setItem('fp-textsize', String(opt)); } catch {}
+  applyTextSize(opt);
+  if (save && ME) api.put('/api/me/prefs', { text_size: Number(opt) }).catch(() => {});
+}
+const textSizeSelect = (cls = '') => `<select class="textsize-select ${cls}" title="Text size" onchange="setTextSize(this.value)">${TEXT_SIZES.map(([v, l]) => `<option value="${v}" ${textSizePref() == v ? 'selected' : ''}>A ${esc(l)}</option>`).join('')}</select>`;
+function adoptUserTextSize() { if (ME?.prefs?.text_size && Number(ME.prefs.text_size) !== textSizePref()) setTextSize(Number(ME.prefs.text_size), false); else applyTextSize(); }
+
 // ---------- formatting ----------
 const pad = (n) => String(n).padStart(2, '0');
 const fmt = {
@@ -271,7 +287,7 @@ function renderLogin(message = '') {
     try {
       const r = await api('POST', '/api/login', readForm(e.target), { noRedirect: true });
       if (r && r.recovered) { modal({ title: 'Administrator password reset', body: `<p>${esc(r.error)}</p>`, buttons: [{ label: 'OK', cls: 'primary' }] }); e.target.reset(); return; }
-      ME = await api.get('/api/me'); adoptUserTheme(); SETTINGS = await api.get('/api/settings'); adoptLang(); location.hash = ''; router(); if (ME.must_change_password) forcePasswordChange();
+      ME = await api.get('/api/me'); adoptUserTheme(); adoptUserTextSize(); SETTINGS = await api.get('/api/settings'); adoptLang(); location.hash = ''; router(); if (ME.must_change_password) forcePasswordChange(); else setTimeout(() => window.maybePickCompany?.(), 60);
     } catch (err) { fail(err); }
   };
 }
@@ -283,22 +299,23 @@ const NAV = [
   { sec: 'Work' }, { href: '#/workorders', ico: '🛠', label: 'Work orders', perm: ['workorders.view'] },
   { href: '#/planning', ico: '📅', label: 'Planning board', perm: ['planning.edit'] }, { href: '#/agenda-preview', ico: '👁', label: 'Mechanic agendas', perm: ['agendas.view', 'planning.edit'] },
   { sec: 'Relations' }, { href: '#/customers', ico: '👥', label: 'Customers', perm: ['customers.view'] }, { href: '#/objects', ico: '📍', label: 'Objects / locations', perm: ['objects.view'] }, { href: '#/customer-forms', ico: '📨', label: 'Customer forms', perm: ['customer_forms'] },
-  { sec: 'Sales & finance' }, { href: '#/quotes', ico: '📝', label: 'Quotations', perm: ['quotes.view'] }, { href: '#/invoices', ico: '💶', label: 'Invoices', perm: ['invoices.view'] },
+  { sec: 'Sales & finance' }, { href: '#/calculations', ico: '🧮', label: 'Calculations', perm: ['quotes.view', 'invoices.view'] }, { href: '#/quotes', ico: '📝', label: 'Quotations', perm: ['quotes.view'] }, { href: '#/invoices', ico: '💶', label: 'Invoices', perm: ['invoices.view'] },
+  { href: '#/purchasing', ico: '🛒', label: 'Purchasing', perm: ['purchasing'] }, { href: '#/bookkeeping', ico: '📊', label: 'Bookkeeping', perm: ['bookkeeping'] },
   { href: '#/bank', ico: '🏦', label: 'Bank', perm: ['bank'] },
   { href: '#/holds', ico: '⛔', label: 'Payment holds', perm: ['customers.hold'] }, { href: '#/letters', ico: '📄', label: 'Payment letters', perm: ['letters'] },
   { sec: 'Knowledge' }, { href: '#/manuals', ico: '📖', label: 'Manuals' }, { href: '#/vault', ico: '🔐', label: 'Password vault', perm: ['vault.view'] },
   { sec: 'Data' }, { href: '#/items', ico: '📦', label: 'Item database' }, { href: '#/inventory', ico: '🏷', label: 'Inventory', perm: ['inventory', 'items.edit'] }, { href: '#/picking', ico: '📷', label: 'Order picking', perm: ['picking'] }, { href: '#/templates', ico: '🎨', label: 'Layouts & templates', perm: ['templates.edit'] },
   { href: '#/datasheets', ico: '📋', label: 'Data sheets & forms', perm: ['measurements.edit'] }, { href: '#/import', ico: '📥', label: 'Import data', perm: ['import'] }, { href: '#/archive', ico: '🗄', label: 'Archive', perm: ['archive'] },
-  { sec: 'System', roles: ['admin'] }, { href: '#/users', ico: '🔑', label: 'Users & permissions', roles: ['admin'] }, { href: '#/backups', ico: '💾', label: 'Backups', roles: ['admin'] }, { href: '#/remote', ico: '🌍', label: 'Remote access', roles: ['admin'] }, { href: '#/updates', ico: '🔄', label: 'Updates', roles: ['admin'] }, { href: '#/settings', ico: '⚙', label: 'Settings', roles: ['admin'] }
+  { sec: 'System', roles: ['admin'] }, { href: '#/companies', ico: '🏢', label: 'Companies', roles: ['admin'] }, { href: '#/users', ico: '🔑', label: 'Users & permissions', roles: ['admin'] }, { href: '#/backups', ico: '💾', label: 'Backups', roles: ['admin'] }, { href: '#/remote', ico: '🌍', label: 'Remote access', roles: ['admin'] }, { href: '#/updates', ico: '🔄', label: 'Updates', roles: ['admin'] }, { href: '#/settings', ico: '⚙', label: 'Settings', roles: ['admin'] }
 ];
 function renderShell() {
   if ($('#main')) { highlightNav(); return; }
   $('#app').innerHTML = `<div class="shell">
     <header class="topbar"><button class="menu-btn" id="menuBtn">☰</button><div class="brand"><img src="/icon.svg" alt="">FieldPlan</div>
       <div class="search"><input id="gsearch" placeholder="Search customers, objects, work orders, quotations, invoices…" autocomplete="off"><div class="results hidden" id="gresults"></div></div>
-      <div class="user">${langSelect('topbar-theme')}${themeSelect('topbar-theme')}<span>${esc(ME.name)} <span class="muted" style="color:#9fb3c8">(${esc(ME.role)})</span></span>${avatar(ME.name, ME.color)}<button class="btn sm" id="logoutBtn">Log out</button></div></header>
+      <div class="user"><span id="coSwitch"></span>${langSelect('topbar-theme')}${themeSelect('topbar-theme')}<span>${esc(ME.name)} <span class="muted" style="color:#9fb3c8">(${esc(ME.role)})</span></span>${avatar(ME.name, ME.color)}<button class="btn sm" id="logoutBtn">Log out</button></div></header>
     <nav class="sidebar" id="sidebar">${NAV.filter((n) => (!n.roles || n.roles.includes(ME.role)) && (!n.perm || can(...n.perm))).filter((n, i, arr) => !n.sec || (arr[i + 1] && !arr[i + 1].sec)).map((n) => (n.sec ? `<div class="sec">${esc(n.sec)}</div>` : `<a href="${n.href}"><span class="ico">${n.ico}</span>${esc(n.label)}</a>`)).join('')}
-      <div class="side-bottom"><a href="#/account"><span class="ico">👤</span>My account</a><a id="sideLogout" class="side-logout" role="button" style="cursor:pointer"><span class="ico">⏻</span>Sign out</a></div></nav>
+      <div class="side-bottom"><a href="#/account"><span class="ico">👤</span>My account</a><a href="#/feature-request"><span class="ico">💡</span>Request a feature</a><a id="sideLogout" class="side-logout" role="button" style="cursor:pointer"><span class="ico">⏻</span>Sign out</a></div></nav>
     <main class="main" id="main"></main></div>`;
   $('#logoutBtn').onclick = logout;
   $('#sideLogout').onclick = (e) => { e.preventDefault(); logout(); };
@@ -317,6 +334,7 @@ function renderShell() {
   });
   gr.onclick = () => { gr.classList.add('hidden'); gs.value = ''; };
   document.addEventListener('click', (e) => { if (!e.target.closest('.search')) gr.classList.add('hidden'); });
+  if (typeof loadCompanySwitcher === 'function') loadCompanySwitcher();
   highlightNav();
 }
 function highlightNav() {
@@ -477,5 +495,6 @@ new MutationObserver(() => { if (ME) applyPerms(); }).observe(document.documentE
 
 // ---------- boot ----------
 (async function boot() {
-  try { ME = await api('GET', '/api/me', undefined, { noRedirect: true }); adoptUserTheme(); SETTINGS = await api.get('/api/settings'); adoptLang(); router(); if (ME.must_change_password) forcePasswordChange(); } catch { renderLogin(); }
+  applyTextSize();
+  try { ME = await api('GET', '/api/me', undefined, { noRedirect: true }); adoptUserTheme(); adoptUserTextSize(); SETTINGS = await api.get('/api/settings'); adoptLang(); router(); if (ME.must_change_password) forcePasswordChange(); } catch { renderLogin(); }
 })();

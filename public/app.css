@@ -479,3 +479,13 @@ label.check:has(input[type=radio]) { display: flex; gap: 8px; align-items: flex-
 .pk-badge-set .flex { display: flex; gap: 6px; align-items: center; }
 .pk-warn { background: #fef3c7; color: #92400e; border-radius: 8px; padding: 8px 12px; margin: 8px 0; font-size: 13px; }
 :root[data-theme="dark"] .pk-warn { background: #3a2e12; color: #fcd34d; }
+
+/* v1.20.0 finance UI helpers */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr; } }
+.kpis .kpi { cursor: default; }
+.neg { color: #c0392b; } .pos { color: #1b6a42; }
+:root[data-theme="dark"] .neg { color: #ff8a80; } :root[data-theme="dark"] .pos { color: #7fe0a8; }
+table.line-ed th, table.line-ed td { padding: 4px 5px; }
+table.line-ed input, table.line-ed select { padding: 4px 6px; font-size: 12px; }
+.co-pick-btn:hover { background: var(--hover); }

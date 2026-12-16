@@ -239,6 +239,7 @@ route(/^#\/backups$/, async () => {
 });
 
 // ---------- remote access ----------
+function remoteDur(ms) { const s = Math.round(ms / 1000); if (s < 60) return s + 's'; const m = Math.round(s / 60); if (m < 60) return m + ' min'; const h = Math.floor(m / 60); return h + 'h ' + (m % 60) + 'm'; }
 route(/^#\/remote$/, async () => {
   const el = page('Remote access', '');
   const r = await api.get('/api/remote');
@@ -270,13 +271,17 @@ route(/^#\/remote$/, async () => {
     const openLog = box.querySelector('details')?.open;
     box.innerHTML = `<h2>Status</h2><div class="kv"><div>Connection</div><div>${r.mode === 'off' ? 'off' : r.connected ? '<b style="color:var(--ok)">● connected</b>' : r.downloading ? 'downloading connector…' : r.running ? 'connecting…' : '<span style="color:var(--bad)">not connected</span>'}</div>
       <div>Address</div><div>${r.active_url ? `<a href="${esc(r.active_url)}" target="_blank"><b>${esc(r.active_url)}</b></a> <button class="btn sm" onclick="copyText('${esc(r.active_url)}','Address copied')">Copy</button>` : '—'}</div></div>${r.active_url ? '<p class="small muted">Open this address in any browser to sign in. Office staff get the full office screen; mechanics get the mechanic app.</p>' : ''}
+      ${r.mode !== 'off' && r.mode !== 'tailscale' ? `<div class="kv"><div>Stability</div><div>${r.connected_since ? 'up ' + remoteDur(Date.now() - r.connected_since) : (r.last_connected ? 'last connected ' + remoteDur(Date.now() - r.last_connected) + ' ago' : '—')}${r.restarts ? ` · ${r.restarts} reconnect${r.restarts > 1 ? 's' : ''}` : ''}</div>${r.last_latency_ms != null ? `<div>Last test</div><div>${r.last_latency_ms} ms</div>` : ''}</div>` : ''}
       ${r.error ? `<div class="hold-banner" style="margin-top:8px">${esc(r.error)}</div>` : ''}
+      ${r.mode !== 'off' ? `<div class="flex wrap" style="gap:6px;margin-top:8px"><button class="btn sm" id="rRecon">↻ Reconnect now</button>${r.active_url ? '<button class="btn sm" id="rTest">✓ Test connection</button>' : ''}<span id="rTestOut" class="small muted"></span></div>` : ''}
       ${r.action_url ? `<p><a class="btn primary" href="${esc(r.action_url)}" target="_blank" rel="noopener">${esc(r.action_label || 'Open')} ↗</a></p>` : ''}
       ${r.qr ? `<div class="flex" style="margin-top:12px;align-items:flex-start;gap:14px"><img src="${r.qr}" style="width:180px;background:#fff;padding:6px;border-radius:6px">
         <div class="small"><p style="margin:0 0 8px">Mechanics scan this QR code with their phone camera, sign in once and choose <b>“Add to Home screen”</b>. FieldPlan then opens like an app, without the browser bar, and stays signed in for ${esc(SETTINGS.session_days_mechanic)} days.</p>
         <div class="remote-link"><span class="small muted">Or use this link:</span><br><a href="${esc(r.active_url)}" target="_blank" rel="noopener" class="code" style="word-break:break-all">${esc(r.active_url)}</a></div>
         <div class="flex wrap" style="gap:6px;margin-top:6px"><button class="btn sm" onclick="copyText('${esc(r.active_url)}','Link copied')">📋 Copy link</button><a class="btn sm" href="${esc(r.active_url)}" target="_blank" rel="noopener">↗ Open</a><button class="btn sm" onclick="shareLink('${esc(r.active_url)}','${esc((SETTINGS.company_name || 'FieldPlan'))} — remote access')">✉ Send</button></div></div></div>` : ''}
       <details style="margin-top:10px" ${openLog ? 'open' : ''}><summary class="small muted">Connection log</summary><pre class="small code" style="white-space:pre-wrap">${esc(r.log.join('\n'))}</pre></details>`;
+    if ($('#rRecon', box)) $('#rRecon', box).onclick = async () => { $('#rRecon', box).disabled = true; toast('Reconnecting…'); try { await api.post('/api/remote/reconnect'); } catch (e) { toast(e.message, 'error'); } setTimeout(async () => drawStatus(await api.get('/api/remote')), 3500); };
+    if ($('#rTest', box)) $('#rTest', box).onclick = async () => { const out = $('#rTestOut', box); out.textContent = 'Testing…'; const t = await api.get('/api/remote/selftest').catch((e) => ({ ok: false, error: e.message })); out.innerHTML = t.ok ? `<b style="color:var(--ok)">✓ reachable (${t.latency_ms} ms)</b>` : `<b style="color:var(--bad)">✗ ${esc(t.error || 'not reachable')}</b>`; };
   };
   drawStatus(r);
   $('#rm').onchange = () => { $('#rtun').classList.toggle('hidden', $('#rm').value !== 'tunnel'); $('#rts').classList.toggle('hidden', $('#rm').value !== 'tailscale'); };

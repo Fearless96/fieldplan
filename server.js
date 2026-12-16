@@ -129,7 +129,7 @@ function auth(req, res, next) {
   const ptk = parseCookies(req).fp_ptk;
   if (ptk && pdfBridge.tokenValid(ptk) && (req.path.startsWith('/print') || req.baseUrl === '/print' || req.baseUrl === '/files')) { req.user = SYSTEM_USER(); return next(); }
   const token = parseCookies(req).fp_token || (req.headers.authorization || '').replace('Bearer ', '');
-  const s = token && get(`SELECT u.id,u.username,u.name,u.role,u.color,u.email,u.permissions,u.must_change_password,u.prefs_json,s.expires_at FROM sessions s JOIN users u ON u.id=s.user_id
+  const s = token && get(`SELECT u.id,u.username,u.name,u.role,u.color,u.email,u.permissions,u.must_change_password,u.prefs_json,s.expires_at,s.company_id FROM sessions s JOIN users u ON u.id=s.user_id
     WHERE s.token=? AND u.active=1 AND s.expires_at > ?`, token, nowStr());
   if (!s) return res.status(401).json({ error: 'Not logged in or session expired' });
   s.perms = effectivePermissions(s.role, s.permissions);
@@ -236,6 +236,7 @@ app.put('/api/me/prefs', wrap((req, res) => {
   let prefs = {}; try { prefs = JSON.parse(get('SELECT prefs_json FROM users WHERE id=?', req.user.id)?.prefs_json || '{}'); } catch {}
   if (['light', 'dark', 'system'].includes(req.body.theme)) prefs.theme = req.body.theme;
   if (['nl', 'en', 'es', 'de', 'pl', 'fr'].includes(req.body.lang)) prefs.lang = req.body.lang;
+  if ([1, 2, 3, 4, 5].includes(Number(req.body.text_size))) prefs.text_size = Number(req.body.text_size);
   run('UPDATE users SET prefs_json=? WHERE id=?', JSON.stringify(prefs), req.user.id);
   res.json({ ok: true, prefs });
 }));
@@ -259,8 +260,10 @@ app.put('/api/settings', role('admin'), wrap((req, res) => {
 // ---------- users ----------
 const USER_COLS = ['username', 'name', 'role', 'email', 'phone', 'color', 'hourly_rate', 'active', 'permissions', 'session_days'];
 app.get('/api/users', role('admin'), (req, res) => res.json(all(`SELECT id,username,name,role,email,phone,color,hourly_rate,active,permissions,session_days,
+  COALESCE(hidden,0) hidden, inactive_since,
   (SELECT COUNT(*) FROM sessions s WHERE s.user_id=users.id AND s.expires_at > ?) active_sessions,
-  (SELECT MAX(expires_at) FROM sessions s WHERE s.user_id=users.id) session_until FROM users ORDER BY role, name`, nowStr())));
+  (SELECT MAX(expires_at) FROM sessions s WHERE s.user_id=users.id) session_until FROM users
+  WHERE (${req.query.former === '1' ? '1=1' : 'COALESCE(hidden,0)=0'}) ORDER BY COALESCE(hidden,0), role, name`, nowStr())));
 app.get('/api/permissions', role('admin'), (req, res) => res.json({ permissions: PERMISSIONS, defaults: ROLE_DEFAULTS }));
 app.post('/api/users/:id/logout', role('admin'), wrap((req, res) => { run('DELETE FROM sessions WHERE user_id=?', req.params.id); res.json({ ok: true }); }));
 app.get('/api/mechanics', (req, res) => res.json(all("SELECT id,name,color,phone FROM users WHERE role='mechanic' AND active=1 ORDER BY name")));
@@ -283,6 +286,11 @@ app.put('/api/users/:id', role('admin'), wrap((req, res) => {
   if (d.username) d.username = String(d.username).toLowerCase().trim();
   if (d.session_days === '' ) d.session_days = null;
   if (req.body.password) d.password_hash = bcrypt.hashSync(req.body.password, 10);
+  // former-employee bookkeeping: starts the 3-month clock when disabled, clears it (and un-hides) when re-enabled.
+  // An admin can also hide/show immediately via req.body.hidden.
+  if (d.active === 0 || d.active === '0') { d.inactive_since = get('SELECT inactive_since FROM users WHERE id=?', req.params.id)?.inactive_since || nowStr(); }
+  if (d.active === 1 || d.active === '1') { d.inactive_since = null; d.hidden = 0; }
+  if (req.body.hidden !== undefined) d.hidden = req.body.hidden ? 1 : 0;
   update('users', req.params.id, d);
   // rights changed or account disabled → existing sessions end, so the new rights apply immediately on next login
   if (d.active === 0 || d.active === '0' || req.body.password) run('DELETE FROM sessions WHERE user_id=?', req.params.id);
@@ -294,7 +302,7 @@ const CUST_COLS = ['external_ref', 'number', 'name', 'contact', 'email', 'phone'
 app.get('/api/customers', need('customers.view', 'quotes.view', 'invoices.view', 'workorders.edit'), (req, res) => {
   const q = `%${req.query.q || ''}%`;
   res.json(all(`SELECT c.*, (SELECT COUNT(*) FROM objects o WHERE o.customer_id=c.id) object_count, (SELECT name FROM users WHERE id=c.last_by) last_by_name FROM customers c
-    WHERE ${req.query.include_archived === '1' ? '' : 'c.archived_at IS NULL AND'} (c.name LIKE ? OR c.number LIKE ? OR c.city LIKE ? OR c.email LIKE ?) ORDER BY c.name LIMIT 500`, q, q, q, q));
+    WHERE ${req.query.include_archived === '1' ? '' : 'c.archived_at IS NULL AND'} (c.name LIKE ? OR c.number LIKE ? OR c.city LIKE ? OR c.email LIKE ?) ${ctx.companyScope(req, 'c')} ORDER BY c.name LIMIT 500`, q, q, q, q));
 });
 app.get('/api/customers/:id', need('customers.view'), (req, res) => {
   const c = get('SELECT * FROM customers WHERE id=?', req.params.id);
@@ -310,18 +318,19 @@ app.post('/api/customers', need('customers.edit'), wrap((req, res) => {
   const d = pick(req.body, CUST_COLS);
   if (!d.name) return res.status(400).json({ error: 'Name is required', field: 'name' });
   if (!d.number) { const n = (get('SELECT COUNT(*) c FROM customers').c + 1); d.number = `${getSettings().customer_prefix}-${String(n).padStart(4, '0')}`; }
+  d.company_id = ctx.companyStamp(req);
   res.json({ id: insert('customers', d) });
 }));
 app.put('/api/customers/:id', need('customers.edit'), wrap((req, res) => { update('customers', req.params.id, pick(req.body, CUST_COLS)); res.json({ ok: true }); }));
 app.delete('/api/customers/:id', need(['delete', 'customers.edit']), wrap((req, res) => { run('DELETE FROM customers WHERE id=?', req.params.id); res.json({ ok: true }); }));
 
 // ---------- objects (locations / installations) ----------
-const OBJ_COLS = ['customer_id', 'code', 'name', 'object_type', 'address', 'zip', 'city', 'contact_name', 'contact_phone', 'contact_email', 'brand', 'model', 'serial_number', 'install_date', 'maintenance_interval', 'next_maintenance', 'warranty_until', 'access_info', 'notes', 'custom_json'];
+const OBJ_COLS = ['customer_id', 'code', 'name', 'object_type', 'building_class', 'address', 'zip', 'city', 'contact_name', 'contact_phone', 'contact_email', 'brand', 'model', 'serial_number', 'install_date', 'maintenance_interval', 'next_maintenance', 'warranty_until', 'access_info', 'notes', 'custom_json'];
 app.get('/api/objects', need('objects.view', 'workorders.edit', 'quotes.edit'), (req, res) => {
   const q = `%${req.query.q || ''}%`;
   const cust = req.query.customer_id;
   res.json(all(`SELECT o.*, c.name customer_name, (SELECT COUNT(*) FROM workorders w WHERE w.object_id=o.id) wo_count, (SELECT name FROM users WHERE id=o.last_by) last_by_name FROM objects o LEFT JOIN customers c ON c.id=o.customer_id
-    WHERE ${req.query.include_archived === '1' ? '' : 'o.archived_at IS NULL AND'} (o.name LIKE ? OR o.code LIKE ? OR o.address LIKE ? OR o.city LIKE ? OR c.name LIKE ? OR o.serial_number LIKE ?) ${cust ? 'AND o.customer_id=' + Number(cust) : ''} ORDER BY o.name LIMIT 500`, q, q, q, q, q, q));
+    WHERE ${req.query.include_archived === '1' ? '' : 'o.archived_at IS NULL AND'} (o.name LIKE ? OR o.code LIKE ? OR o.address LIKE ? OR o.city LIKE ? OR c.name LIKE ? OR o.serial_number LIKE ?) ${cust ? 'AND o.customer_id=' + Number(cust) : ''} ${ctx.companyScope(req, 'o')} ORDER BY o.name LIMIT 500`, q, q, q, q, q, q));
 });
 app.get('/api/objects/:id', (req, res) => {
   if (!mechanicCanSeeObject(req.user, req.params.id)) return res.status(403).json({ error: 'No permission' });
@@ -347,6 +356,7 @@ app.post('/api/objects', need('objects.edit'), wrap((req, res) => {
   const d = pick(req.body, OBJ_COLS);
   if (!d.name) return res.status(400).json({ error: 'Name is required', field: 'name' });
   if (!d.code) d.code = `OBJ-${String(get('SELECT COALESCE(MAX(id),0)+1 n FROM objects').n).padStart(4, '0')}`;
+  d.company_id = ctx.companyStamp(req);
   res.json({ id: insert('objects', d) });
 }));
 app.put('/api/objects/:id', need('objects.edit'), wrap((req, res) => { update('objects', req.params.id, pick(req.body, OBJ_COLS)); res.json({ ok: true }); }));
@@ -394,6 +404,7 @@ app.get('/api/workorders', (req, res) => {
   if (req.query.status) { where.push(`w.status IN (${req.query.status.split(',').map(() => '?').join(',')})`); p.push(...req.query.status.split(',')); }
   if (req.query.q) { where.push('(w.number LIKE ? OR w.title LIKE ? OR c.name LIKE ? OR o.name LIKE ? OR o.address LIKE ?)'); const q = `%${req.query.q}%`; p.push(q, q, q, q, q); }
   if (req.query.unplanned === '1') where.push("NOT EXISTS (SELECT 1 FROM appointments a WHERE a.workorder_id=w.id AND a.end >= datetime('now','localtime')) AND w.status IN ('new','planned','in_progress')");
+  const woScope = ctx.companyScope(req, 'w'); if (woScope) where.push(woScope.replace(/^ AND /, ''));
   res.json(all(`SELECT w.id,w.number,w.title,w.status,w.priority,w.order_type,w.created_at,w.signed_at,w.invoice_id,w.last_at,(SELECT name FROM users WHERE id=w.last_by) last_by_name,c.name customer_name,o.name object_name,o.address object_address,o.city object_city,
     (SELECT GROUP_CONCAT(u.name, ', ') FROM workorder_mechanics m JOIN users u ON u.id=m.user_id WHERE m.workorder_id=w.id) mechanics,
     (SELECT MIN(a.start) FROM appointments a WHERE a.workorder_id=w.id AND a.end >= datetime('now','localtime')) next_appointment,
@@ -445,6 +456,7 @@ app.post('/api/workorders', need('workorders.edit'), wrap((req, res) => {
   if (hold) return res.status(423).json({ error: hold, code: 'CUSTOMER_ON_HOLD' });
   d.number = nextNumber('workorders', getSettings().workorder_prefix);
   d.created_by = req.user.id;
+  d.company_id = ctx.companyStamp(req);
   const id = insert('workorders', d);
   for (const m of req.body.mechanic_ids || []) run('INSERT OR IGNORE INTO workorder_mechanics VALUES (?,?)', id, m);
   log('workorder', id, req.user.id, 'created');
@@ -571,7 +583,7 @@ app.post('/api/workorders/:id/invoice', need('invoices.edit'), wrap((req, res) =
       number: nextNumber('invoices', s.invoice_prefix), customer_id: w.customer_id, object_id: w.object_id, workorder_id: w.id, quote_id: w.quote_id,
       invoice_date: invDate, due_date: addDays(invDate, cust?.payment_days || s.payment_days), subject: `${w.number} - ${w.title}`,
       intro: tpl('invoice')?.intro_default || '', outro: tpl('invoice')?.outro_default || '', template_id: tpl('invoice')?.id,
-      payment_method: cust?.mandate_id ? 'direct_debit' : 'transfer', created_by: req.user.id
+      payment_method: cust?.mandate_id ? 'direct_debit' : 'transfer', created_by: req.user.id, company_id: w.company_id
     });
     let sort = 0;
     const addLine = (l) => insert('doc_lines', { doc_type: 'invoice', doc_id: invId, sort: sort++, ...l });
@@ -776,7 +788,7 @@ for (const type of ['quote', 'invoice']) {
     const st = req.query.status ? ` AND d.status IN (${req.query.status.split(',').map((s) => `'${s.replace(/'/g, '')}'`).join(',')})` : '';
     res.json(all(`SELECT d.*, c.name customer_name, o.name object_name, o.city object_city, ${TOTAL_SQL(type, 'd')} total, (SELECT name FROM users WHERE id=d.last_by) last_by_name
       FROM ${table} d LEFT JOIN customers c ON c.id=d.customer_id LEFT JOIN objects o ON o.id=d.object_id
-      WHERE ${req.query.include_archived === '1' ? '' : 'd.archived_at IS NULL AND'} (d.number LIKE ? OR d.subject LIKE ? OR c.name LIKE ? OR d.title LIKE ? OR o.name LIKE ? OR o.address LIKE ? OR o.city LIKE ?) ${st} ORDER BY d.id DESC LIMIT 500`, q, q, q, q, q, q, q));
+      WHERE ${req.query.include_archived === '1' ? '' : 'd.archived_at IS NULL AND'} (d.number LIKE ? OR d.subject LIKE ? OR c.name LIKE ? OR d.title LIKE ? OR o.name LIKE ? OR o.address LIKE ? OR o.city LIKE ?) ${st} ${ctx.companyScope(req, 'd')} ORDER BY d.id DESC LIMIT 500`, q, q, q, q, q, q, q));
   });
   app.get(`/api/${table}/:id`, need(viewP), (req, res) => { const d = loadDoc(type, req.params.id); d ? res.json(d) : res.status(404).json({ error: 'Not found' }); });
   app.post(`/api/${table}`, need(editP), wrap((req, res) => {
@@ -794,6 +806,7 @@ for (const type of ['quote', 'invoice']) {
     if (type === 'quote') { d.quote_date = d.quote_date || today(); d.valid_until = d.valid_until || addDays(d.quote_date, s.quote_valid_days); }
     else { d.invoice_date = d.invoice_date || today(); d.due_date = d.due_date || addDays(d.invoice_date, cust?.payment_days || s.payment_days); if (!d.payment_method && cust?.mandate_id) d.payment_method = 'direct_debit'; }
     d.created_by = req.user.id;
+    d.company_id = ctx.companyStamp(req);
     const id = tx(() => { const id = insert(table, d); saveLines(type, id, req.body.lines); return id; });
     res.json({ id, number: d.number });
   }));
@@ -820,7 +833,7 @@ for (const type of ['quote', 'invoice']) {
     const src = loadDoc(type, req.params.id);
     const s = getSettings();
     const d = pick(src, DOC_COLS[type]);
-    d.number = nextNumber(table, type === 'quote' ? s.quote_prefix : s.invoice_prefix); d.status = 'draft'; d.created_by = req.user.id;
+    d.number = nextNumber(table, type === 'quote' ? s.quote_prefix : s.invoice_prefix); d.status = 'draft'; d.created_by = req.user.id; d.company_id = src.company_id || ctx.companyStamp(req);
     if (type === 'quote') { d.quote_date = today(); d.valid_until = addDays(today(), s.quote_valid_days); } else { d.invoice_date = today(); d.due_date = addDays(today(), s.payment_days); }
     const id = tx(() => { const id = insert(table, d); saveLines(type, id, src.lines); return id; });
     res.json({ id });
@@ -832,7 +845,7 @@ app.post('/api/quotes/:id/to-workorder', need(['quotes.edit', 'workorders.edit']
   const q = loadDoc('quote', req.params.id);
   const s = getSettings();
   const id = tx(() => {
-    const id = insert('workorders', { number: nextNumber('workorders', s.workorder_prefix), customer_id: q.customer_id, object_id: q.object_id, quote_id: q.id, title: q.subject || `Quotation ${q.number}`, description: q.lines.filter((l) => l.line_type !== 'text').map((l) => `- ${l.qty} ${l.unit || ''} ${l.description}`).join('\n'), order_type: 'Project', created_by: req.user.id });
+    const id = insert('workorders', { number: nextNumber('workorders', s.workorder_prefix), customer_id: q.customer_id, object_id: q.object_id, quote_id: q.id, title: q.subject || `Quotation ${q.number}`, description: q.lines.filter((l) => l.line_type !== 'text').map((l) => `- ${l.qty} ${l.unit || ''} ${l.description}`).join('\n'), order_type: 'Project', created_by: req.user.id, company_id: q.company_id });
     run("UPDATE quotes SET workorder_id=?, status='accepted' WHERE id=?", id, q.id);
     return id;
   });
@@ -843,7 +856,7 @@ app.post('/api/quotes/:id/to-invoice', need('invoices.edit'), wrap((req, res) =>
   const q = loadDoc('quote', req.params.id);
   const s = getSettings(); const t = tpl('invoice');
   const id = tx(() => {
-    const id = insert('invoices', { number: nextNumber('invoices', s.invoice_prefix), customer_id: q.customer_id, object_id: q.object_id, quote_id: q.id, template_id: t?.id, invoice_date: today(), due_date: addDays(today(), q.customer?.payment_days || s.payment_days), subject: q.subject, intro: t?.intro_default || '', outro: t?.outro_default || '', payment_method: q.customer?.mandate_id ? 'direct_debit' : 'transfer', created_by: req.user.id });
+    const id = insert('invoices', { number: nextNumber('invoices', s.invoice_prefix), customer_id: q.customer_id, object_id: q.object_id, quote_id: q.id, template_id: t?.id, invoice_date: today(), due_date: addDays(today(), q.customer?.payment_days || s.payment_days), subject: q.subject, intro: t?.intro_default || '', outro: t?.outro_default || '', payment_method: q.customer?.mandate_id ? 'direct_debit' : 'transfer', created_by: req.user.id, company_id: q.company_id });
     saveLines('invoice', id, q.lines);
     run("UPDATE quotes SET invoice_id=?, status='accepted' WHERE id=?", id, q.id);
     return id;
@@ -970,11 +983,11 @@ function templateFor(type, id) {
 }
 app.get('/print/quote/:id', need('quotes.view'), (req, res) => {
   const q = loadDoc('quote', req.params.id); if (!q) return res.status(404).send('Not found');
-  res.send(render.renderQuote({ settings: getSettings(), quote: q, customer: q.customer, object: q.object, lines: q.lines, template: templateFor('quote', req.query.template || q.template_id) }));
+  res.send(render.renderQuote({ settings: { ...getSettings(), ...ctx.companyOverlay(q.company_id) }, quote: q, customer: q.customer, object: q.object, lines: q.lines, template: templateFor('quote', req.query.template || q.template_id) }));
 });
 app.get('/print/invoice/:id', need('invoices.view'), wrap(async (req, res) => {
   const inv = loadDoc('invoice', req.params.id); if (!inv) return res.status(404).send('Not found');
-  const s = getSettings();
+  const s = { ...getSettings(), ...ctx.companyOverlay(inv.company_id) };
   const open = inv.totals.gross - (inv.paid_amount || 0);
   const qr = open > 0 && s.company_iban ? await QRCode.toDataURL(bank.epcPayload(s, open, inv.number), { errorCorrectionLevel: 'M', margin: 1 }) : null;
   const wo = inv.workorder_id ? get('SELECT number FROM workorders WHERE id=?', inv.workorder_id) : null;
@@ -984,7 +997,7 @@ app.get('/print/workorder/:id', (req, res) => {
   if (!mechanicCanSeeWO(req.user, req.params.id)) return res.status(403).send('No permission');
   const w = loadWorkorder(req.params.id, req.user);
   if (!w) return res.status(404).send('Not found');
-  res.send(render.renderWorkorder({ settings: getSettings(), wo: w, customer: w.customer, object: w.object, measurements: w.measurements.filter((m) => m.customer_visible && m.workorder_id == w.id), forms: all('SELECT * FROM measurement_forms'), entries: w.customer_report.map((e) => ({ ...e, work_text: e.text })), materials: w.materials, template: templateFor('workorder'), photos: req.query.photos === '1' ? w.attachments.filter((a) => a.kind === 'photo') : [] }));
+  res.send(render.renderWorkorder({ settings: { ...getSettings(), ...ctx.companyOverlay(w.company_id) }, wo: w, customer: w.customer, object: w.object, measurements: w.measurements.filter((m) => m.customer_visible && m.workorder_id == w.id), forms: all('SELECT * FROM measurement_forms'), entries: w.customer_report.map((e) => ({ ...e, work_text: e.text })), materials: w.materials, template: templateFor('workorder'), photos: req.query.photos === '1' ? w.attachments.filter((a) => a.kind === 'photo') : [] }));
 });
 // Live preview of a template with sample data (used by the layout editor)
 app.post('/print/template-preview', need('templates.edit'), wrap((req, res) => {
@@ -1048,6 +1061,7 @@ app.get('/api/search', role(OFFICE), (req, res) => {
 const ctx = { db, all, get, run, insert, update, pick, wrap, need, can, role, isOffice, getSettings, nextNumber, tx, log, nowStr, today, num, bcrypt, crypto, express,
   mechanicCanSeeWO, mechanicCanSeeObject, openInvoices: () => openInvoices(), recalcInvoice: (id) => recalcInvoice(id), DATA_DIR, UPLOAD_DIR, runtime, PORT: () => PORT,
   hooks, FieldError, render, touch, reqStore, emailMeta, auth, pdfBridge, loadWorkorder: (id, user) => loadWorkorder(id, user), loadDoc: (t, id) => loadDoc(t, id), TOTAL_SQL };
+require('./lib/companies').register(app, ctx);
 require('./lib/versioning').register(app, ctx);
 require('./lib/routes-extra')(app, ctx);
 require('./lib/routes-v12')(app, ctx);
@@ -1062,6 +1076,10 @@ require('./lib/custforms').register(app, ctx);
 require('./lib/archive').register(app, ctx);
 require('./lib/inventory').register(app, ctx);
 require('./lib/picking').register(app, ctx);
+require('./lib/orgtools').register(app, ctx);
+require('./lib/purchasing').register(app, ctx);
+require('./lib/calculation').register(app, ctx);
+require('./lib/bookkeeping').register(app, ctx);
 require('./lib/lastchange').register(app, ctx);
 
 // SPA fallback

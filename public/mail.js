@@ -60,7 +60,8 @@ route(/^#\/account$/, async () => {
   const el = page('My account');
   const office = ME.role !== 'mechanic';
   el.innerHTML = `<div class="grid2"><div><div class="panel"><h2>${esc(ME.name)}</h2><div class="kv"><div>Username</div><div>${esc(ME.username)}</div><div>Role</div><div>${esc(ME.role)}</div><div>Signed in until</div><div>${fmt.dt(ME.session_expires.replace('T', ' ').slice(0, 16))}</div></div>
-    <div class="flex wrap" style="margin-top:12px">${langSelect()}${themeSelect()}<button class="btn" id="accPw">Change my password</button><button class="btn danger" id="accOut">⏻ Sign out</button></div></div>
+    <div class="flex wrap" style="margin-top:12px">${langSelect()}${themeSelect()}${textSizeSelect()}<button class="btn" id="accPw">Change my password</button><button class="btn danger" id="accOut">⏻ Sign out</button></div>
+    <p class="small muted" style="margin-top:8px">Text size applies to this whole program on this device and follows you when you sign in elsewhere.</p></div>
     ${office && can('email.send') ? '<div class="panel" id="accLog"><h2>Emails I sent</h2><div class="empty">Loading…</div></div>' : ''}</div>
     ${office ? '<div class="panel" id="accMail"></div>' : ''}</div>`;
   $('#accPw').onclick = changePassword; $('#accOut').onclick = logout;

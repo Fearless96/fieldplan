@@ -121,6 +121,7 @@ async function objectFields(o) {
     { name: 'name', label: 'Object name *', required: true }, { name: 'code', label: 'Object code', placeholder: 'automatic' },
     { name: 'customer_id', label: 'Customer', type: 'select', options: customers.map((c) => [c.id, c.name]) },
     { name: 'object_type', label: 'Type', type: 'select', options: list(SETTINGS.object_types) },
+    { name: 'building_class', label: 'Building classification', type: 'select', value: o.building_class, options: [['', '—'], ['office', 'Office building'], ['housing', 'Housing building (apartments)'], ['care', 'Care home'], ['school', 'School']] },
     '<div class="wide"><h3 style="margin-top:6px">Location</h3></div>',
     { name: 'address', label: 'Address' }, { name: 'zip', label: 'Postal code' }, { name: 'city', label: 'City' },
     { name: 'contact_name', label: 'On-site contact' }, { name: 'contact_phone', label: 'Contact phone', type: 'tel' }, { name: 'contact_email', label: 'Contact email', type: 'email' },
@@ -193,7 +194,7 @@ route(/^#\/objects\/(\d+)$/, async (id) => {
     const tc = $('#tc');
     if (k === 'info') {
       const kv = (pairs) => pairs.filter(([, v]) => v).map(([l, v]) => `<div>${esc(l)}</div><div>${nl2br(v)}</div>`).join('');
-      tc.innerHTML = `<div class="grid2"><div><div class="panel"><h2>Location</h2><div class="kv">${kv([['Customer', o.customer_name], ['Type', o.object_type], ['Address', `${o.address || ''}\n${o.zip || ''} ${o.city || ''}`], ['Contact', o.contact_name], ['Phone', o.contact_phone], ['Email', o.contact_email]])}</div>
+      tc.innerHTML = `<div class="grid2"><div><div class="panel"><h2>Location</h2><div class="kv">${kv([['Customer', o.customer_name], ['Type', o.object_type], ['Building type', buildingClassLabel(o.building_class)], ['Address', `${o.address || ''}\n${o.zip || ''} ${o.city || ''}`], ['Contact', o.contact_name], ['Phone', o.contact_phone], ['Email', o.contact_email]])}</div>
         ${o.address ? `<p><a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${o.address} ${o.zip} ${o.city}`)}">Open in maps ↗</a></p>` : ''}</div>
         ${o.access_info ? `<div class="panel"><h2>Access information</h2>${nl2br(o.access_info)}</div>` : ''}</div>
         <div><div class="panel"><h2>Installation</h2><div class="kv">${kv([['Brand', o.brand], ['Model', o.model], ['Serial number', o.serial_number], ['Installed', fmt.date(o.install_date)], ['Warranty until', fmt.date(o.warranty_until)], ['Maintenance', o.maintenance_interval], ['Next maintenance', fmt.date(o.next_maintenance)], ...Object.entries(custom)])}</div></div>
@@ -222,8 +223,10 @@ route(/^#\/objects\/(\d+)$/, async (id) => {
       const reload = async () => measurementsPanel($('#mp'), { list: await api.get(`/api/objects/${o.id}/measurements`), objectId: o.id, canAdd: can('measurements.edit'), canEditFn: () => can('measurements.edit'), reload });
       reload();
     }
+    if (k === 'occupants') { tc.innerHTML = '<div id="ocp"></div>'; objectContactsPanel($('#ocp'), o.id); }
   };
-  tabs($('#t'), [['info', 'General'], ['meas', 'Data sheets & measurements'], ...(can('vault.view') ? [['vault', 'Codes & passwords']] : []), ['hist', 'History'], ['att', 'Attachments & drawings']], 'info', show);
+  const housing = o.building_class === 'housing';
+  tabs($('#t'), [['info', 'General'], ...(housing ? [['occupants', 'Occupants / units']] : []), ['meas', 'Data sheets & measurements'], ...(can('vault.view') ? [['vault', 'Codes & passwords']] : []), ['hist', 'History'], ['att', 'Attachments & drawings']], 'info', show);
   show('info');
   $('#edit').onclick = () => editObject(o);
   if ($('#del')) $('#del').onclick = async () => { if (await confirmBox('Delete this object?', 'Delete', 'danger')) { await api.del('/api/objects/' + o.id); go('#/objects'); } };
@@ -231,7 +234,7 @@ route(/^#\/objects\/(\d+)$/, async (id) => {
 
 // ---------- item database ----------
 route(/^#\/items$/, async () => {
-  const el = page('Item database', `<button class="btn" id="impTxt" data-perm="items.edit">Import list (.txt)</button><button class="btn" id="imp" data-perm="items.edit">Import CSV</button><button class="btn" id="exp">Export CSV</button><button class="btn primary" id="newI" data-perm="items.edit">+ New item</button>`);
+  const el = page('Item database', `<button class="btn" id="reprice" data-perm="items.edit">% Update supplier prices</button><button class="btn" id="impTxt" data-perm="items.edit">Import list (.txt)</button><button class="btn" id="imp" data-perm="items.edit">Import CSV</button><button class="btn" id="exp">Export CSV</button><button class="btn primary" id="newI" data-perm="items.edit">+ New item</button>`);
   el.innerHTML = `<div class="toolbar"><input id="q" placeholder="Search code, name, EAN…" style="max-width:300px"><select id="cat" style="max-width:200px"><option value="">All categories</option>${list(SETTINGS.item_categories).map((c) => `<option>${esc(c)}</option>`).join('')}</select>
     <label class="check"><input type="checkbox" id="inact"> show inactive</label><span class="muted small grow r">Categories and extra fields can be customized under Settings.</span></div>
     <div class="panel flush"><table class="list"><thead><tr><th>★</th><th>Code</th><th>Name</th><th>Category</th><th>Unit</th><th class="r">Cost</th><th class="r">Sales price</th><th class="r">VAT</th><th class="r">Stock</th><th>Supplier</th><th>Last change</th></tr></thead><tbody id="tb"></tbody></table></div>`;
@@ -244,6 +247,7 @@ route(/^#\/items$/, async () => {
   const load = async () => { rows = await api.get(`/api/items?all=${$('#inact').checked ? 1 : 0}&q=` + encodeURIComponent($('#q').value)); draw(); };
   $('#q').oninput = debounce(load); $('#cat').onchange = draw; $('#inact').onchange = load;
   $('#newI').onclick = () => editItem({ vat_rate: Number(SETTINGS.default_vat), unit: 'pcs', active: 1 }, load);
+  if ($('#reprice')) $('#reprice').onclick = () => supplierRepriceDialog(load);
   $('#impTxt').onclick = () => textImportDialog({ stock: false, reload: load });
   $('#imp').onclick = () => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.csv,text/csv';
@@ -282,15 +286,16 @@ function editItem(it, reload) {
 const ROLE_LABEL = { admin: 'System administrator', office: 'Allround office worker', planner: 'Planner', administration: 'Administration / finance', calculator: 'Calculator', viewer: 'Viewer (read-only)', mechanic: 'Mechanic' };
 route(/^#\/users$/, async () => {
   if (ME.role !== 'admin') throw new Error('Only the system administrator can manage profiles');
-  const el = page('Users & permissions', '<button class="btn primary" id="newU">+ New profile</button>');
+  const el = page('Users & permissions', '<label class="small flex" style="gap:5px"><input type="checkbox" id="showFormer"> Show former employees</label> <button class="btn primary" id="newU">+ New profile</button>');
   const catalog = await api.get('/api/permissions');
   const load = async () => {
-    const users = await api.get('/api/users');
+    const former = $('#showFormer')?.checked;
+    const users = await api.get('/api/users' + (former ? '?former=1' : ''));
     el.innerHTML = `<div class="panel flush"><table class="list"><thead><tr><th></th><th>Name</th><th>Username</th><th>Role</th><th>Access</th><th>Sign-in valid for</th><th>Signed in</th><th>Status</th></tr></thead><tbody>
       ${users.map((u) => {
         const ov = parseJson(u.permissions); const n = Object.keys(ov).length;
         const days = u.session_days || (u.role === 'mechanic' ? SETTINGS.session_days_mechanic : SETTINGS.session_days_office);
-        return `<tr class="click" data-id="${u.id}"><td>${avatar(u.name, u.color)}</td><td><b>${esc(u.name)}</b></td><td>${esc(u.username)}</td><td>${esc(ROLE_LABEL[u.role])}</td>
+        return `<tr class="click ${u.hidden ? 'muted' : ''}" data-id="${u.id}"><td>${avatar(u.name, u.color)}</td><td><b>${esc(u.name)}</b>${u.hidden ? ' <span class="badge">former</span>' : ''}${!u.active && u.inactive_since ? `<div class="small muted">inactive since ${fmt.date(u.inactive_since)}</div>` : ''}</td><td>${esc(u.username)}</td><td>${esc(ROLE_LABEL[u.role])}</td>
         <td>${u.role === 'admin' ? '<span class="badge accepted">full</span>' : n ? `<span class="badge in_progress">custom (${n} change${n > 1 ? 's' : ''})</span>` : '<span class="badge">role default</span>'}</td>
         <td>${fmt.num(days)} day${Number(days) === 1 ? '' : 's'}${u.session_days ? ' <span class="muted small">(own)</span>' : ''}</td>
         <td>${u.active_sessions ? `${u.active_sessions} device${u.active_sessions > 1 ? 's' : ''} <span class="muted small">until ${fmt.dt(u.session_until)}</span>` : '<span class="muted">—</span>'}</td>
@@ -311,6 +316,7 @@ route(/^#\/users$/, async () => {
     }));
   };
   $('#newU').onclick = () => editUser({ role: 'mechanic', active: 1, color: '#2f6fb3', hourly_rate: Number(SETTINGS.default_hourly_rate), permissions: '{}' }, catalog, load);
+  if ($('#showFormer')) $('#showFormer').onchange = load;
   load();
 });
 
@@ -321,7 +327,8 @@ function editUser(u, catalog, reload) {
     { name: 'hourly_rate', label: 'Hourly rate (invoicing)', type: 'number' },
     { name: 'session_days', label: 'Stay signed in for (days, empty = role default)', type: 'number', placeholder: 'role default' },
     { name: 'password', label: u.id ? 'New password (empty = keep)' : 'Password * (min. 6)', type: 'password', value: '' },
-    { name: 'active', label: 'Active (can sign in)', type: 'checkbox' }];
+    { name: 'active', label: 'Active (can sign in)', type: 'checkbox' },
+    ...(u.id ? [{ name: 'hidden', label: 'Hide as former employee (only the administrator still sees them)', type: 'checkbox', value: u.hidden, wide: true }] : [])];
   const groups = [...new Set(catalog.permissions.map((p) => p.group))];
   const permHtml = () => {
     const role = $('[name=role]', m.el)?.value || u.role;

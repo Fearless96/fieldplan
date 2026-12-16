@@ -91,7 +91,9 @@ route(/^#\/workorders\/(\d+)(?:\?(.*))?$/, async (id, query) => {
   const reload = async () => { w = await api.get('/api/workorders/' + id); drawTabs(); show(activeTab); };
   const drawTabs = () => tabs($('#t'), [['overview', 'General'], ['report', 'Work report', w.entries.length], ['materials', 'Materials', w.materials.length],
     ...(can('picking') ? [['pick', '📦 Picking', w.materials.length]] : []),
-    ['meas', 'Data sheets', w.measurements.length], ...(can('chat') ? [['chat', '💬 Chat']] : []), ['files', 'Photos & attachments', w.attachments.length], ['sign', 'Customer signature' + (w.signed_at ? ' ✓' : '')], ['history', 'Location history'], ['log', 'Log']], activeTab, (k) => { activeTab = k; show(k); });
+    ['meas', 'Data sheets', w.measurements.length], ...(can('chat') ? [['chat', '💬 Chat']] : []),
+    ...(can('quotes.view', 'invoices.view', 'prices.view', 'purchasing') ? [['cost', '🧮 Calculation & costs']] : []),
+    ['files', 'Photos & attachments', w.attachments.length], ['sign', 'Customer signature' + (w.signed_at ? ' ✓' : '')], ['history', 'Location history'], ['log', 'Log']], activeTab, (k) => { activeTab = k; show(k); });
 
   const show = async (k) => {
     const tc = $('#tc');
@@ -126,6 +128,7 @@ route(/^#\/workorders\/(\d+)(?:\?(.*))?$/, async (id, query) => {
       await chatView($('#woc'), r.id);
     }
     if (k === 'meas') { tc.innerHTML = '<div id="mp"></div>'; measurementsPanel($('#mp'), { list: w.measurements, woId: w.id, canAdd: can('measurements.edit'), canEditFn: () => can('measurements.edit'), reload }); }
+    if (k === 'cost') { tc.innerHTML = '<div id="wocost"></div>'; if (typeof drawWoCost === 'function') drawWoCost($('#wocost'), w); }
     if (k === 'files') { tc.innerHTML = `<div class="panel" id="ap"></div>`; attachmentsPanel($('#ap'), 'workorder', w.id, { onChange: async () => { w = await api.get('/api/workorders/' + id); drawTabs(); } }); }
     if (k === 'sign') {
       tc.innerHTML = `<div class="panel">${w.signed_at ? `<h2>Signed by ${esc(w.signed_name)}</h2><p class="muted">${fmt.dt(w.signed_at)}</p>${w.signed_remarks ? `<p><b>Customer remarks:</b><br>${nl2br(w.signed_remarks)}</p>` : ''}<img src="${w.signature_data}" style="max-width:420px;border:1px solid var(--line);border-radius:6px">`

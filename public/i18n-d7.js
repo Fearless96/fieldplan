@@ -1,0 +1,114 @@
+/* FieldPlan translations (7): v1.20.0 — calculations, purchasing, bookkeeping, multi-company,
+   building classification, feature requests, text size, remote connection.
+   English | Dutch | Spanish | German | Polish | French */
+I18N_ADD(`
+Calculations|Calculaties|Cálculos|Kalkulationen|Kalkulacje|Calculs
+Purchasing|Inkoop|Compras|Einkauf|Zakupy|Achats
+Bookkeeping|Boekhouding|Contabilidad|Buchhaltung|Księgowość|Comptabilité
+Companies|Bedrijven|Empresas|Unternehmen|Firmy|Entreprises
+Request a feature|Functie aanvragen|Solicitar función|Funktion anfragen|Zgłoś funkcję|Demander une fonction
+My account|Mijn account|Mi cuenta|Mein Konto|Moje konto|Mon compte
+Text size|Tekstgrootte|Tamaño del texto|Textgröße|Rozmiar tekstu|Taille du texte
+Normal|Normaal|Normal|Normal|Normalny|Normale
+Large|Groot|Grande|Groß|Duży|Grand
+Larger|Groter|Más grande|Größer|Większy|Plus grand
+Extra large|Extra groot|Extra grande|Extra groß|Bardzo duży|Très grand
+Biggest|Grootst|El más grande|Am größten|Największy|Le plus grand
+Text size applies to this whole program on this device and follows you when you sign in elsewhere.|De tekstgrootte geldt voor het hele programma op dit apparaat en gaat met je mee als je elders inlogt.|El tamaño del texto se aplica a todo el programa en este dispositivo y te acompaña al iniciar sesión en otro lugar.|Die Textgröße gilt für das gesamte Programm auf diesem Gerät und folgt Ihnen bei der Anmeldung anderswo.|Rozmiar tekstu dotyczy całego programu na tym urządzeniu i podąża za Tobą po zalogowaniu gdzie indziej.|La taille du texte s'applique à tout le programme sur cet appareil et vous suit lorsque vous vous connectez ailleurs.
+Which business do you want to work in?|In welk bedrijf wil je werken?|¿En qué empresa quieres trabajar?|In welchem Unternehmen möchten Sie arbeiten?|W której firmie chcesz pracować?|Dans quelle entreprise voulez-vous travailler ?
+You have access to several companies with this login. Choose the one you want to work from — you can switch at any time in the top bar.|Je hebt met deze login toegang tot meerdere bedrijven. Kies het bedrijf waarin je wilt werken — je kunt altijd wisselen in de bovenbalk.|Tienes acceso a varias empresas con este inicio de sesión. Elige con cuál quieres trabajar; puedes cambiar en cualquier momento en la barra superior.|Mit dieser Anmeldung haben Sie Zugriff auf mehrere Unternehmen. Wählen Sie das gewünschte — Sie können jederzeit oben wechseln.|Za pomocą tego logowania masz dostęp do kilku firm. Wybierz tę, w której chcesz pracować — możesz zmienić w dowolnym momencie na górnym pasku.|Avec cette connexion, vous avez accès à plusieurs entreprises. Choisissez celle où travailler — vous pouvez changer à tout moment dans la barre du haut.
+Stay here|Hier blijven|Quedarse aquí|Hier bleiben|Zostań tutaj|Rester ici
+Switched company|Bedrijf gewisseld|Empresa cambiada|Unternehmen gewechselt|Zmieniono firmę|Entreprise changée
+New company|Nieuw bedrijf|Nueva empresa|Neues Unternehmen|Nowa firma|Nouvelle entreprise
+Edit company|Bedrijf bewerken|Editar empresa|Unternehmen bearbeiten|Edytuj firmę|Modifier l'entreprise
+Side companies share the same login, the staff, and the item & price database. Each one keeps its own customers, objects, work orders, quotations and invoices, and prints documents with its own name and details.|Zijbedrijven delen dezelfde login, het personeel en de artikel- en prijzendatabase. Elk bedrijf houdt zijn eigen klanten, objecten, werkbonnen, offertes en facturen, en drukt documenten af met zijn eigen naam en gegevens.|Las empresas secundarias comparten el mismo inicio de sesión, el personal y la base de datos de artículos y precios. Cada una conserva sus propios clientes, objetos, órdenes, presupuestos y facturas, e imprime documentos con su propio nombre y datos.|Nebenfirmen teilen sich dieselbe Anmeldung, das Personal und die Artikel- und Preisdatenbank. Jede behält ihre eigenen Kunden, Objekte, Aufträge, Angebote und Rechnungen und druckt Dokumente mit eigenem Namen und Daten.|Firmy poboczne mają wspólne logowanie, pracowników oraz bazę artykułów i cen. Każda zachowuje własnych klientów, obiekty, zlecenia, oferty i faktury oraz drukuje dokumenty z własną nazwą i danymi.|Les entreprises secondaires partagent la même connexion, le personnel et la base d'articles et de prix. Chacune conserve ses propres clients, objets, ordres, devis et factures, et imprime des documents à son nom.
+Display name|Weergavenaam|Nombre visible|Anzeigename|Nazwa wyświetlana|Nom affiché
+Legal name|Juridische naam|Nombre legal|Rechtlicher Name|Nazwa prawna|Raison sociale
+Purchase order prefix|Voorvoegsel inkoopordernummer|Prefijo de orden de compra|Präfix Bestellnummer|Prefiks zamówienia|Préfixe bon de commande
+New purchase order|Nieuwe inkooporder|Nueva orden de compra|Neue Bestellung|Nowe zamówienie|Nouveau bon de commande
+Purchase order|Inkooporder|Orden de compra|Bestellung|Zamówienie|Bon de commande
+Purchase orders|Inkooporders|Órdenes de compra|Bestellungen|Zamówienia|Bons de commande
+Supplier invoices (AP)|Inkoopfacturen (crediteuren)|Facturas de proveedor (AP)|Eingangsrechnungen (Kreditoren)|Faktury zakupu (zobowiązania)|Factures fournisseurs (dettes)
+Supplier invoice|Inkoopfactuur|Factura de proveedor|Eingangsrechnung|Faktura zakupu|Facture fournisseur
+New supplier invoice|Nieuwe inkoopfactuur|Nueva factura de proveedor|Neue Eingangsrechnung|Nowa faktura zakupu|Nouvelle facture fournisseur
+Supplier|Leverancier|Proveedor|Lieferant|Dostawca|Fournisseur
+Supplier email|E-mail leverancier|Correo del proveedor|Lieferanten-E-Mail|E-mail dostawcy|E-mail du fournisseur
+Linked work order (whole order)|Gekoppelde werkbon (hele order)|Orden de trabajo vinculada (toda la orden)|Verknüpfter Auftrag (ganze Bestellung)|Powiązane zlecenie (całe zamówienie)|Ordre de travail lié (toute la commande)
+Order date|Besteldatum|Fecha de pedido|Bestelldatum|Data zamówienia|Date de commande
+Expected delivery|Verwachte levering|Entrega prevista|Erwartete Lieferung|Oczekiwana dostawa|Livraison prévue
+Receive all into stock|Alles in voorraad ontvangen|Recibir todo en stock|Alles in den Bestand übernehmen|Przyjmij wszystko na magazyn|Tout recevoir en stock
+Received into stock|In voorraad ontvangen|Recibido en stock|In den Bestand übernommen|Przyjęto na magazyn|Reçu en stock
+Set a work order per line to trace parts to the job|Stel per regel een werkbon in om onderdelen aan de klus te koppelen|Asigna una orden por línea para rastrear las piezas hasta el trabajo|Pro Zeile einen Auftrag setzen, um Teile dem Job zuzuordnen|Ustaw zlecenie dla wiersza, aby śledzić części|Définissez un ordre par ligne pour tracer les pièces
+Update supplier prices|Leveranciersprijzen bijwerken|Actualizar precios de proveedor|Lieferantenpreise aktualisieren|Zaktualizuj ceny dostawcy|Mettre à jour les prix fournisseur
+Update prices per supplier|Prijzen per leverancier bijwerken|Actualizar precios por proveedor|Preise pro Lieferant aktualisieren|Aktualizuj ceny wg dostawcy|Mettre à jour les prix par fournisseur
+Raise or lower the buy-in (cost) and retail (sales) prices for all items of one supplier by a percentage. Use a negative number to lower prices. Leave a field empty to leave that price unchanged.|Verhoog of verlaag de inkoop- en verkoopprijzen van alle artikelen van één leverancier met een percentage. Gebruik een negatief getal om te verlagen. Laat een veld leeg om die prijs ongewijzigd te laten.|Sube o baja los precios de compra y de venta de todos los artículos de un proveedor en un porcentaje. Usa un número negativo para bajar. Deja un campo vacío para no cambiar ese precio.|Erhöhen oder senken Sie die Einkaufs- und Verkaufspreise aller Artikel eines Lieferanten um einen Prozentsatz. Negativer Wert senkt. Leeres Feld lässt den Preis unverändert.|Podnieś lub obniż ceny zakupu i sprzedaży wszystkich artykułów jednego dostawcy o procent. Wartość ujemna obniża. Puste pole pozostawia cenę bez zmian.|Augmentez ou baissez les prix d'achat et de vente de tous les articles d'un fournisseur d'un pourcentage. Un nombre négatif baisse. Un champ vide laisse le prix inchangé.
+Buy-in price change %|Wijziging inkoopprijs %|Cambio precio de compra %|Änderung Einkaufspreis %|Zmiana ceny zakupu %|Variation prix d'achat %
+Retail price change %|Wijziging verkoopprijs %|Cambio precio de venta %|Änderung Verkaufspreis %|Zmiana ceny sprzedaży %|Variation prix de vente %
+New calculation|Nieuwe calculatie|Nuevo cálculo|Neue Kalkulation|Nowa kalkulacja|Nouveau calcul
+Make quotation|Offerte maken|Crear presupuesto|Angebot erstellen|Utwórz ofertę|Créer un devis
+Fixed price / contract (compare against the agreed amount)|Vaste prijs / contract (vergelijk met het afgesproken bedrag)|Precio fijo / contrato (comparar con el importe acordado)|Festpreis / Vertrag (mit dem vereinbarten Betrag vergleichen)|Cena stała / umowa (porównaj z uzgodnioną kwotą)|Prix fixe / contrat (comparer au montant convenu)
+Agreed amount|Afgesproken bedrag|Importe acordado|Vereinbarter Betrag|Uzgodniona kwota|Montant convenu
+Estimate vs actual|Begroot vs werkelijk|Estimado vs real|Kalkuliert vs. tatsächlich|Szacunek vs rzeczywiste|Estimé vs réel
+Estimated hours|Begrote uren|Horas estimadas|Kalkulierte Stunden|Szacowane godziny|Heures estimées
+Total buy-in|Totaal inkoop|Total compra|Einkauf gesamt|Zakup łącznie|Total achat
+Total sell (ex. VAT)|Totaal verkoop (excl. btw)|Total venta (sin IVA)|Verkauf gesamt (ohne MwSt.)|Sprzedaż łącznie (bez VAT)|Total vente (HT)
+Margin|Marge|Margen|Marge|Marża|Marge
+Over budget|Boven budget|Sobre presupuesto|Über Budget|Ponad budżet|Dépassement
+This job went over the budget.|Deze klus is over het budget gegaan.|Este trabajo superó el presupuesto.|Dieser Auftrag hat das Budget überschritten.|To zlecenie przekroczyło budżet.|Ce travail a dépassé le budget.
+Within budget.|Binnen budget.|Dentro del presupuesto.|Im Budget.|W ramach budżetu.|Dans le budget.
+Calculation & costs|Calculatie & kosten|Cálculo y costes|Kalkulation & Kosten|Kalkulacja i koszty|Calcul et coûts
+Calculation vs actual|Calculatie vs werkelijk|Cálculo vs real|Kalkulation vs. tatsächlich|Kalkulacja vs rzeczywiste|Calcul vs réel
+Ordered parts (traceable to this job)|Bestelde onderdelen (herleidbaar naar deze klus)|Piezas pedidas (rastreables a este trabajo)|Bestellte Teile (diesem Job zuordenbar)|Zamówione części (powiązane ze zleceniem)|Pièces commandées (traçables à ce travail)
+Revenue|Omzet|Ingresos|Umsatz|Przychód|Chiffre d'affaires
+Annual overview|Jaaroverzicht|Resumen anual|Jahresübersicht|Przegląd roczny|Aperçu annuel
+Gross margin|Brutomarge|Margen bruto|Bruttomarge|Marża brutto|Marge brute
+VAT return|Btw-aangifte|Declaración de IVA|Umsatzsteuervoranmeldung|Deklaracja VAT|Déclaration de TVA
+Journal|Journaal|Diario|Journal|Dziennik|Journal
+Debtors|Debiteuren|Deudores|Debitoren|Należności|Débiteurs
+Creditors|Crediteuren|Acreedores|Kreditoren|Zobowiązania|Créanciers
+Reconciliation|Afstemming|Conciliación|Abstimmung|Uzgodnienie|Rapprochement
+Payment batch|Betaalbatch|Lote de pago|Zahlungsstapel|Partia płatności|Lot de paiement
+GL accounts|Grootboekrekeningen|Cuentas contables|Sachkonten|Konta księgi głównej|Comptes généraux
+VAT codes|Btw-codes|Códigos de IVA|USt-Codes|Kody VAT|Codes de TVA
+General ledger accounts|Grootboekrekeningen|Cuentas del libro mayor|Sachkonten|Konta księgi głównej|Comptes du grand livre
+Accounts receivable (debiteuren)|Debiteuren|Cuentas por cobrar|Forderungen (Debitoren)|Należności (debetorzy)|Comptes clients
+Accounts payable (crediteuren)|Crediteuren|Cuentas por pagar|Verbindlichkeiten (Kreditoren)|Zobowiązania (wierzyciele)|Comptes fournisseurs
+To receive (debtors)|Te ontvangen (debiteuren)|Por cobrar (deudores)|Zu erhalten (Debitoren)|Do otrzymania|À recevoir
+To pay (creditors)|Te betalen (crediteuren)|Por pagar (acreedores)|Zu zahlen (Kreditoren)|Do zapłaty|À payer
+Net position|Nettopositie|Posición neta|Nettoposition|Pozycja netto|Position nette
+Payment on its way|Betaling onderweg|Pago en camino|Zahlung unterwegs|Płatność w drodze|Paiement en cours
+Pay suppliers — SEPA batch|Leveranciers betalen — SEPA-batch|Pagar proveedores — lote SEPA|Lieferanten zahlen — SEPA-Stapel|Zapłać dostawcom — partia SEPA|Payer les fournisseurs — lot SEPA
+Select purchase invoices to pay (including Germany, Poland and other SEPA countries). A bank file (pain.001) is generated to upload to your bank.|Selecteer inkoopfacturen om te betalen (ook Duitsland, Polen en andere SEPA-landen). Er wordt een bankbestand (pain.001) gemaakt om bij je bank te uploaden.|Selecciona las facturas de compra a pagar (incluidos Alemania, Polonia y otros países SEPA). Se genera un archivo bancario (pain.001) para subir a tu banco.|Wählen Sie die zu zahlenden Eingangsrechnungen (auch Deutschland, Polen und andere SEPA-Länder). Eine Bankdatei (pain.001) wird zum Hochladen erstellt.|Wybierz faktury zakupu do zapłaty (w tym Niemcy, Polska i inne kraje SEPA). Tworzony jest plik bankowy (pain.001) do wgrania w banku.|Sélectionnez les factures d'achat à payer (y compris Allemagne, Pologne et autres pays SEPA). Un fichier bancaire (pain.001) est généré pour votre banque.
+Execution date|Uitvoerdatum|Fecha de ejecución|Ausführungsdatum|Data wykonania|Date d'exécution
+Generate bank file|Bankbestand genereren|Generar archivo bancario|Bankdatei erstellen|Utwórz plik bankowy|Générer le fichier bancaire
+VAT and revenue figures are worksheets generated from the invoices in FieldPlan. Check them against your bookkeeping before filing a VAT return or annual accounts.|De btw- en omzetcijfers zijn werkbladen op basis van de facturen in FieldPlan. Controleer ze tegen je boekhouding vóór een btw-aangifte of jaarrekening.|Las cifras de IVA e ingresos son hojas de trabajo generadas a partir de las facturas en FieldPlan. Verifícalas con tu contabilidad antes de presentar el IVA o las cuentas anuales.|Die USt- und Umsatzzahlen sind Arbeitsblätter aus den Rechnungen in FieldPlan. Prüfen Sie sie vor einer USt-Voranmeldung oder dem Jahresabschluss anhand Ihrer Buchhaltung.|Dane VAT i przychodów to arkusze z faktur w FieldPlan. Sprawdź je z księgowością przed złożeniem deklaracji VAT lub sprawozdania.|Les chiffres de TVA et de recettes sont des feuilles générées à partir des factures de FieldPlan. Vérifiez-les avec votre comptabilité avant toute déclaration de TVA ou comptes annuels.
+Building classification|Gebouwclassificatie|Clasificación del edificio|Gebäudeklassifizierung|Klasyfikacja budynku|Classification du bâtiment
+Building type|Gebouwtype|Tipo de edificio|Gebäudetyp|Typ budynku|Type de bâtiment
+Office building|Kantoorgebouw|Edificio de oficinas|Bürogebäude|Budynek biurowy|Immeuble de bureaux
+Housing building (apartments)|Woongebouw (appartementen)|Edificio de viviendas (apartamentos)|Wohngebäude (Wohnungen)|Budynek mieszkalny (mieszkania)|Immeuble d'habitation (appartements)
+Care home|Zorginstelling|Residencia de cuidados|Pflegeheim|Dom opieki|Maison de retraite
+School|School|Escuela|Schule|Szkoła|École
+Occupants / units|Bewoners / units|Ocupantes / unidades|Bewohner / Einheiten|Mieszkańcy / lokale|Occupants / unités
+Each apartment has its own occupant and contact details. You can also create a separate work order per unit.|Elk appartement heeft zijn eigen bewoner en contactgegevens. Je kunt ook per unit een aparte werkbon maken.|Cada apartamento tiene su propio ocupante y datos de contacto. También puedes crear una orden de trabajo por unidad.|Jede Wohnung hat ihren eigenen Bewohner und Kontaktdaten. Sie können auch pro Einheit einen eigenen Auftrag erstellen.|Każde mieszkanie ma własnego mieszkańca i dane kontaktowe. Można też utworzyć osobne zlecenie na lokal.|Chaque appartement a son occupant et ses coordonnées. Vous pouvez aussi créer un ordre de travail par unité.
+Add occupant|Bewoner toevoegen|Añadir ocupante|Bewohner hinzufügen|Dodaj mieszkańca|Ajouter un occupant
+Unit / apartment|Unit / appartement|Unidad / apartamento|Einheit / Wohnung|Lokal / mieszkanie|Unité / appartement
+Occupant name|Naam bewoner|Nombre del ocupante|Name des Bewohners|Imię mieszkańca|Nom de l'occupant
+Work order for a unit|Werkbon voor een unit|Orden para una unidad|Auftrag für eine Einheit|Zlecenie dla lokalu|Ordre pour une unité
+Show former employees|Oud-medewerkers tonen|Mostrar exempleados|Ehemalige Mitarbeiter anzeigen|Pokaż byłych pracowników|Afficher les anciens employés
+Hide as former employee (only the administrator still sees them)|Verbergen als oud-medewerker (alleen de beheerder ziet ze nog)|Ocultar como exempleado (solo el administrador los ve)|Als ehemaligen Mitarbeiter ausblenden (nur der Administrator sieht sie)|Ukryj jako byłego pracownika (widzi tylko administrator)|Masquer comme ancien employé (seul l'administrateur les voit)
+former|oud|antiguo|ehemalig|były|ancien
+Request a new function|Een nieuwe functie aanvragen|Solicitar una nueva función|Neue Funktion anfragen|Zgłoś nową funkcję|Demander une nouvelle fonction
+Tell us what you would like FieldPlan to do. Your request goes to the developer, together with your account key so they know which company it came from.|Vertel ons wat je FieldPlan wilt laten doen. Je aanvraag gaat naar de ontwikkelaar, samen met je accountsleutel zodat duidelijk is van welk bedrijf hij komt.|Cuéntanos qué te gustaría que hiciera FieldPlan. Tu solicitud se envía al desarrollador junto con tu clave de cuenta para identificar la empresa.|Sagen Sie uns, was FieldPlan können soll. Ihre Anfrage geht an den Entwickler, zusammen mit Ihrem Kontoschlüssel zur Zuordnung des Unternehmens.|Napisz, co ma robić FieldPlan. Zgłoszenie trafia do dewelopera wraz z kluczem konta, aby wiedział, od której firmy pochodzi.|Dites-nous ce que vous aimeriez que FieldPlan fasse. Votre demande est envoyée au développeur avec votre clé de compte pour identifier l'entreprise.
+Short title|Korte titel|Título breve|Kurztitel|Krótki tytuł|Titre court
+Describe what you need|Beschrijf wat je nodig hebt|Describe lo que necesitas|Beschreiben Sie, was Sie brauchen|Opisz, czego potrzebujesz|Décrivez ce dont vous avez besoin
+Send request|Aanvraag versturen|Enviar solicitud|Anfrage senden|Wyślij zgłoszenie|Envoyer la demande
+Your account key|Jouw accountsleutel|Tu clave de cuenta|Ihr Kontoschlüssel|Twój klucz konta|Votre clé de compte
+This key is unique to your FieldPlan installation. It is sent with every feature request so your company can be identified.|Deze sleutel is uniek voor jouw FieldPlan-installatie. Hij wordt bij elke functieaanvraag meegestuurd zodat je bedrijf te herkennen is.|Esta clave es única de tu instalación de FieldPlan. Se envía con cada solicitud para identificar tu empresa.|Dieser Schlüssel ist für Ihre FieldPlan-Installation einzigartig. Er wird bei jeder Anfrage mitgesendet, um Ihr Unternehmen zu identifizieren.|Ten klucz jest unikalny dla Twojej instalacji FieldPlan. Jest wysyłany z każdym zgłoszeniem w celu identyfikacji firmy.|Cette clé est propre à votre installation FieldPlan. Elle est envoyée avec chaque demande pour identifier votre entreprise.
+Reconnect now|Nu opnieuw verbinden|Reconectar ahora|Jetzt neu verbinden|Połącz ponownie|Reconnecter maintenant
+Test connection|Verbinding testen|Probar conexión|Verbindung testen|Testuj połączenie|Tester la connexion
+Stability|Stabiliteit|Estabilidad|Stabilität|Stabilność|Stabilité
+Buy-in €|Inkoop €|Compra €|Einkauf €|Zakup €|Achat €
+Sell €|Verkoop €|Venta €|Verkauf €|Sprzedaż €|Vente €
+Item / description|Artikel / omschrijving|Artículo / descripción|Artikel / Beschreibung|Artykuł / opis|Article / description
+Add line|Regel toevoegen|Añadir línea|Zeile hinzufügen|Dodaj wiersz|Ajouter une ligne
+`);
