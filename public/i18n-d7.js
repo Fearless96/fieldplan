@@ -111,4 +111,6 @@ Buy-in €|Inkoop €|Compra €|Einkauf €|Zakup €|Achat €
 Sell €|Verkoop €|Venta €|Verkauf €|Sprzedaż €|Vente €
 Item / description|Artikel / omschrijving|Artículo / descripción|Artikel / Beschreibung|Artykuł / opis|Article / description
 Add line|Regel toevoegen|Añadir línea|Zeile hinzufügen|Dodaj wiersz|Ajouter une ligne
+Linked work order (optional)|Gekoppelde werkbon (optioneel)|Orden de trabajo vinculada (opcional)|Verknüpfter Auftrag (optional)|Powiązane zlecenie (opcjonalnie)|Ordre de travail lié (facultatif)
+— none —|— geen —|— ninguna —|— keiner —|— brak —|— aucun —
 `);

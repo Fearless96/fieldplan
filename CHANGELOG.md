@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.21.0
+- **Built to stay fast with very large amounts of data.** FieldPlan now holds up as the database grows into the millions — and keeps the same speed far beyond that — because searching and listing no longer scan the whole database. Every customer, object, work order, quotation, invoice and item list is backed by proper indexes, and the search boxes use a dedicated full-text index, so a search stays about as fast on a huge database as on a small one.
+- **Faster searching everywhere.** Typing in any search box (top bar, customers, objects, work orders, quotations, invoices, items) now finds whole words and the start of words across all relevant fields instantly, and ignores accents. Searching a work order or document by its customer or location name stays just as quick.
+- **Uses the available hardware.** On start-up FieldPlan now tunes its database engine to the machine — a large memory cache, memory-mapped reads, and spare processor cores for big sorts — so a stronger server makes it noticeably quicker. (Advanced: tune with the `SQLITE_CACHE_MB`, `SQLITE_MMAP_MB` and `SQLITE_PAGE_SIZE` environment variables.)
+- **Room to grow.** New installations store data in a format that raises the maximum database size to roughly 281 TB. Existing databases keep working unchanged.
+- These are internal improvements — nothing in how you work changes, everything is just quicker on big datasets.
+
+## 1.20.1
+- **The update source is now locked.** Where FieldPlan looks for new versions can no longer be changed from the Updates screen — the option is hidden and the setting can only be changed by the system creator. This prevents an installation from being pointed at the wrong update source by mistake.
+- **Make a calculation without a work order.** A calculation no longer needs to be tied to a work order — create a standalone estimate and (optionally) link a work order later. The linked work order, customer and object are all optional.
+- Checked and completed the translations for all v1.20.0 and v1.20.1 screens (Dutch, Spanish, German, Polish, French).
+
 ## 1.20.0
 - **Multiple companies on one login (side businesses).** A company can now run several businesses from the same FieldPlan. The administrator adds them under **System → Companies**. When there is more than one, you pick which business to work in right after signing in, and you can switch any time from the **🏢 box in the top bar**. Each company keeps its **own customers, objects, work orders, quotations and invoices**, and prints documents with **its own name, address, VAT, IBAN and number prefixes**. Staff and the item/price database are shared. (With only one company, nothing changes.)
 - **Calculations tab — work out what a job will cost before you start.** A new **Calculations** screen lets you build an estimate from labour and material lines (buy-in vs. sell, with margin), optionally mark it a **fixed price / contract**, link it to a work order and turn it into a quotation in one click.

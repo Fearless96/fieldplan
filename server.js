@@ -7,6 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const QRCode = require('qrcode');
 const { db, getSettings, nextNumber, tx, DATA_DIR } = require('./lib/db');
+const perf = require('./lib/perf');
 const bank = require('./lib/bank');
 const render = require('./lib/render');
 const { PERMISSIONS, ROLE_DEFAULTS, OFFICE_ROLES, effectivePermissions } = require('./lib/permissions');
@@ -251,9 +252,19 @@ app.post('/api/me/password', wrap((req, res) => {
 
 // ---------- settings ----------
 app.get('/api/settings', (req, res) => res.json(getSettings()));
+// The update source is locked: it can only be changed by the system creator, who supplies a creator key.
+// Only the SHA-256 of that key is kept here — the key itself is never in the source, returned by any
+// endpoint, stored, or logged. The supplied key is hashed and compared against this digest.
+const CREATOR_KEY_SHA256 = 'fc1f426dfbaf17ffc41ddc05724f51ddcc30828e7962c968cffc8993b5c4fd1e';
+const creatorKeyOk = (k) => !!k && crypto.createHash('sha256').update(String(k)).digest('hex') === CREATOR_KEY_SHA256;
 app.put('/api/settings', role('admin'), wrap((req, res) => {
+  const body = { ...(req.body || {}) };
+  const creatorKey = body.creator_key; delete body.creator_key; // never persist the key as a setting
+  if ('update_source' in body) {
+    if (!creatorKeyOk(creatorKey)) { const e = new FieldError('update_source', 'The update source is locked and can only be changed by the system creator.'); e.status = 403; throw e; }
+  }
   const st = db.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
-  for (const [k, v] of Object.entries(req.body || {})) st.run(k, String(v ?? ''));
+  for (const [k, v] of Object.entries(body)) st.run(k, String(v ?? ''));
   res.json(getSettings());
 }));
 
@@ -300,9 +311,12 @@ app.put('/api/users/:id', role('admin'), wrap((req, res) => {
 // ---------- customers ----------
 const CUST_COLS = ['external_ref', 'number', 'name', 'contact', 'email', 'phone', 'address', 'zip', 'city', 'country', 'vat_number', 'coc_number', 'iban', 'bic', 'mandate_id', 'mandate_date', 'payment_days', 'notes'];
 app.get('/api/customers', need('customers.view', 'quotes.view', 'invoices.view', 'workorders.edit'), (req, res) => {
-  const q = `%${req.query.q || ''}%`;
+  const term = (req.query.q || '').trim();
+  const p = []; let textCond = '1';
+  const fts = perf.ftsClause('customers', term, 'c.id');
+  if (term) { if (fts) textCond = fts; else { textCond = '(c.name LIKE ? OR c.number LIKE ? OR c.city LIKE ? OR c.email LIKE ?)'; const q = `%${term}%`; p.push(q, q, q, q); } }
   res.json(all(`SELECT c.*, (SELECT COUNT(*) FROM objects o WHERE o.customer_id=c.id) object_count, (SELECT name FROM users WHERE id=c.last_by) last_by_name FROM customers c
-    WHERE ${req.query.include_archived === '1' ? '' : 'c.archived_at IS NULL AND'} (c.name LIKE ? OR c.number LIKE ? OR c.city LIKE ? OR c.email LIKE ?) ${ctx.companyScope(req, 'c')} ORDER BY c.name LIMIT 500`, q, q, q, q));
+    WHERE ${req.query.include_archived === '1' ? '' : 'c.archived_at IS NULL AND'} ${textCond} ${ctx.companyScope(req, 'c')} ORDER BY c.name LIMIT 500`, ...p));
 });
 app.get('/api/customers/:id', need('customers.view'), (req, res) => {
   const c = get('SELECT * FROM customers WHERE id=?', req.params.id);
@@ -327,10 +341,17 @@ app.delete('/api/customers/:id', need(['delete', 'customers.edit']), wrap((req, 
 // ---------- objects (locations / installations) ----------
 const OBJ_COLS = ['customer_id', 'code', 'name', 'object_type', 'building_class', 'address', 'zip', 'city', 'contact_name', 'contact_phone', 'contact_email', 'brand', 'model', 'serial_number', 'install_date', 'maintenance_interval', 'next_maintenance', 'warranty_until', 'access_info', 'notes', 'custom_json'];
 app.get('/api/objects', need('objects.view', 'workorders.edit', 'quotes.edit'), (req, res) => {
-  const q = `%${req.query.q || ''}%`;
+  const term = (req.query.q || '').trim();
   const cust = req.query.customer_id;
+  const p = []; let textCond = '1';
+  if (term) {
+    // object's own fields OR its customer's name — both FTS-driven so each OR branch stays index-backed
+    const ors = [perf.ftsClause('objects', term, 'o.id'), perf.ftsClause('customers', term, 'o.customer_id')].filter(Boolean);
+    if (ors.length) textCond = '(' + ors.join(' OR ') + ')';
+    else { textCond = '(o.name LIKE ? OR o.code LIKE ? OR o.address LIKE ? OR o.city LIKE ? OR c.name LIKE ? OR o.serial_number LIKE ?)'; const q = `%${term}%`; p.push(q, q, q, q, q, q); }
+  }
   res.json(all(`SELECT o.*, c.name customer_name, (SELECT COUNT(*) FROM workorders w WHERE w.object_id=o.id) wo_count, (SELECT name FROM users WHERE id=o.last_by) last_by_name FROM objects o LEFT JOIN customers c ON c.id=o.customer_id
-    WHERE ${req.query.include_archived === '1' ? '' : 'o.archived_at IS NULL AND'} (o.name LIKE ? OR o.code LIKE ? OR o.address LIKE ? OR o.city LIKE ? OR c.name LIKE ? OR o.serial_number LIKE ?) ${cust ? 'AND o.customer_id=' + Number(cust) : ''} ${ctx.companyScope(req, 'o')} ORDER BY o.name LIMIT 500`, q, q, q, q, q, q));
+    WHERE ${req.query.include_archived === '1' ? '' : 'o.archived_at IS NULL AND'} ${textCond} ${cust ? 'AND o.customer_id=' + Number(cust) : ''} ${ctx.companyScope(req, 'o')} ORDER BY o.name LIMIT 500`, ...p));
 });
 app.get('/api/objects/:id', (req, res) => {
   if (!mechanicCanSeeObject(req.user, req.params.id)) return res.status(403).json({ error: 'No permission' });
@@ -365,9 +386,12 @@ app.delete('/api/objects/:id', need(['delete', 'objects.edit']), wrap((req, res)
 // ---------- items database ----------
 const ITEM_COLS = ['code', 'name', 'description', 'category', 'unit', 'price', 'cost', 'vat_rate', 'stock', 'supplier', 'ean', 'is_labour', 'favorite', 'active', 'custom_json'];
 app.get('/api/items', (req, res) => {
-  const q = `%${req.query.q || ''}%`;
+  const term = (req.query.q || '').trim();
   const showInactive = req.query.all === '1' && isOffice(req.user);
-  const rows = all(`SELECT items.*, (SELECT name FROM users WHERE id=items.last_by) last_by_name FROM items WHERE (name LIKE ? OR code LIKE ? OR category LIKE ? OR ean LIKE ?) ${showInactive ? '' : 'AND active=1'} ORDER BY favorite DESC, category, name LIMIT 1000`, q, q, q, q);
+  const p = []; let textCond = '1';
+  const fts = perf.ftsClause('items', term, 'items.id');
+  if (term) { if (fts) textCond = fts; else { textCond = '(name LIKE ? OR code LIKE ? OR category LIKE ? OR ean LIKE ?)'; const q = `%${term}%`; p.push(q, q, q, q); } }
+  const rows = all(`SELECT items.*, (SELECT name FROM users WHERE id=items.last_by) last_by_name FROM items WHERE ${textCond} ${showInactive ? '' : 'AND active=1'} ORDER BY favorite DESC, category, name LIMIT 1000`, ...p);
   res.json(can(req.user, 'prices.view') ? rows : rows.map(({ price, cost, ...r }) => r));
 });
 app.post('/api/items', need('items.edit'), wrap((req, res) => { const d = pick(req.body, ITEM_COLS); if (!d.name) return res.status(400).json({ error: 'Name is required', field: 'name' }); res.json({ id: insert('items', d) }); }));
@@ -402,7 +426,14 @@ app.get('/api/workorders', (req, res) => {
   if (!isOffice(req.user)) { where.push('(EXISTS (SELECT 1 FROM workorder_mechanics m WHERE m.workorder_id=w.id AND m.user_id=?) OR EXISTS (SELECT 1 FROM appointments a WHERE a.workorder_id=w.id AND a.user_id=?))'); p.push(req.user.id, req.user.id); }
   if (req.query.include_archived !== '1') where.push('w.archived_at IS NULL');
   if (req.query.status) { where.push(`w.status IN (${req.query.status.split(',').map(() => '?').join(',')})`); p.push(...req.query.status.split(',')); }
-  if (req.query.q) { where.push('(w.number LIKE ? OR w.title LIKE ? OR c.name LIKE ? OR o.name LIKE ? OR o.address LIKE ?)'); const q = `%${req.query.q}%`; p.push(q, q, q, q, q); }
+  if (req.query.q) {
+    const term = String(req.query.q).trim();
+    // Each OR term is independently index-backed (FTS rowid set → PK / FK index), so cross-entity
+    // search stays O(log n) instead of scanning the work-order table.
+    const ors = [perf.ftsClause('workorders', term, 'w.id'), perf.ftsClause('customers', term, 'w.customer_id'), perf.ftsClause('objects', term, 'w.object_id')].filter(Boolean);
+    if (ors.length) where.push('(' + ors.join(' OR ') + ')');
+    else { where.push('(w.number LIKE ? OR w.title LIKE ? OR c.name LIKE ? OR o.name LIKE ? OR o.address LIKE ?)'); const q = `%${term}%`; p.push(q, q, q, q, q); }
+  }
   if (req.query.unplanned === '1') where.push("NOT EXISTS (SELECT 1 FROM appointments a WHERE a.workorder_id=w.id AND a.end >= datetime('now','localtime')) AND w.status IN ('new','planned','in_progress')");
   const woScope = ctx.companyScope(req, 'w'); if (woScope) where.push(woScope.replace(/^ AND /, ''));
   res.json(all(`SELECT w.id,w.number,w.title,w.status,w.priority,w.order_type,w.created_at,w.signed_at,w.invoice_id,w.last_at,(SELECT name FROM users WHERE id=w.last_by) last_by_name,c.name customer_name,o.name object_name,o.address object_address,o.city object_city,
@@ -784,11 +815,17 @@ for (const type of ['quote', 'invoice']) {
   const table = docTable(type);
   const viewP = `${table}.view`, editP = `${table}.edit`;
   app.get(`/api/${table}`, need(viewP), (req, res) => {
-    const q = `%${req.query.q || ''}%`;
+    const term = (req.query.q || '').trim();
     const st = req.query.status ? ` AND d.status IN (${req.query.status.split(',').map((s) => `'${s.replace(/'/g, '')}'`).join(',')})` : '';
+    const p = []; let textCond = '1';
+    if (term) {
+      const ors = [perf.ftsClause(table, term, 'd.id'), perf.ftsClause('customers', term, 'd.customer_id'), perf.ftsClause('objects', term, 'd.object_id')].filter(Boolean);
+      if (ors.length) textCond = '(' + ors.join(' OR ') + ')';
+      else { textCond = '(d.number LIKE ? OR d.subject LIKE ? OR c.name LIKE ? OR d.title LIKE ? OR o.name LIKE ? OR o.address LIKE ? OR o.city LIKE ?)'; const q = `%${term}%`; p.push(q, q, q, q, q, q, q); }
+    }
     res.json(all(`SELECT d.*, c.name customer_name, o.name object_name, o.city object_city, ${TOTAL_SQL(type, 'd')} total, (SELECT name FROM users WHERE id=d.last_by) last_by_name
       FROM ${table} d LEFT JOIN customers c ON c.id=d.customer_id LEFT JOIN objects o ON o.id=d.object_id
-      WHERE ${req.query.include_archived === '1' ? '' : 'd.archived_at IS NULL AND'} (d.number LIKE ? OR d.subject LIKE ? OR c.name LIKE ? OR d.title LIKE ? OR o.name LIKE ? OR o.address LIKE ? OR o.city LIKE ?) ${st} ${ctx.companyScope(req, 'd')} ORDER BY d.id DESC LIMIT 500`, q, q, q, q, q, q, q));
+      WHERE ${req.query.include_archived === '1' ? '' : 'd.archived_at IS NULL AND'} ${textCond} ${st} ${ctx.companyScope(req, 'd')} ORDER BY d.id DESC LIMIT 500`, ...p));
   });
   app.get(`/api/${table}/:id`, need(viewP), (req, res) => { const d = loadDoc(type, req.params.id); d ? res.json(d) : res.status(404).json({ error: 'Not found' }); });
   app.post(`/api/${table}`, need(editP), wrap((req, res) => {
@@ -1046,21 +1083,28 @@ app.get('/api/dashboard', (req, res) => {
   });
 });
 app.get('/api/search', role(OFFICE), (req, res) => {
-  const q = `%${req.query.q || ''}%`;
+  const term = (req.query.q || '').trim();
   const u = req.user, none = [];
+  // FTS prefix search when available, otherwise a bounded LIKE fallback.
+  const qs = (base, select, likeCond, likeN) => {
+    const fts = perf.ftsClause(base, term, 'id', 200);
+    if (fts) return all(`SELECT ${select} FROM ${base} WHERE ${fts} LIMIT 6`);
+    const q = `%${term}%`; return all(`SELECT ${select} FROM ${base} WHERE ${likeCond} LIMIT 6`, ...Array(likeN).fill(q));
+  };
   res.json({
-    customers: !can(u, 'customers.view') ? none : all('SELECT id,name,city FROM customers WHERE name LIKE ? OR number LIKE ? OR city LIKE ? LIMIT 6', q, q, q),
-    objects: !can(u, 'objects.view') ? none : all('SELECT id,name,address,city FROM objects WHERE name LIKE ? OR code LIKE ? OR address LIKE ? OR serial_number LIKE ? LIMIT 6', q, q, q, q),
-    workorders: !can(u, 'workorders.view') ? none : all('SELECT id,number,title FROM workorders WHERE number LIKE ? OR title LIKE ? LIMIT 6', q, q),
-    quotes: !can(u, 'quotes.view') ? none : all('SELECT id,number,subject FROM quotes WHERE number LIKE ? OR subject LIKE ? LIMIT 6', q, q),
-    invoices: !can(u, 'invoices.view') ? none : all('SELECT id,number,subject FROM invoices WHERE number LIKE ? OR subject LIKE ? LIMIT 6', q, q)
+    customers: !can(u, 'customers.view') ? none : qs('customers', 'id,name,city', 'name LIKE ? OR number LIKE ? OR city LIKE ?', 3),
+    objects: !can(u, 'objects.view') ? none : qs('objects', 'id,name,address,city', 'name LIKE ? OR code LIKE ? OR address LIKE ? OR serial_number LIKE ?', 4),
+    workorders: !can(u, 'workorders.view') ? none : qs('workorders', 'id,number,title', 'number LIKE ? OR title LIKE ?', 2),
+    quotes: !can(u, 'quotes.view') ? none : qs('quotes', 'id,number,subject', 'number LIKE ? OR subject LIKE ?', 2),
+    invoices: !can(u, 'invoices.view') ? none : qs('invoices', 'id,number,subject', 'number LIKE ? OR subject LIKE ?', 2)
   });
 });
 
 // ---------- extra modules: measurements, payment hold, import, backups, remote access, admin tools ----------
 const ctx = { db, all, get, run, insert, update, pick, wrap, need, can, role, isOffice, getSettings, nextNumber, tx, log, nowStr, today, num, bcrypt, crypto, express,
   mechanicCanSeeWO, mechanicCanSeeObject, openInvoices: () => openInvoices(), recalcInvoice: (id) => recalcInvoice(id), DATA_DIR, UPLOAD_DIR, runtime, PORT: () => PORT,
-  hooks, FieldError, render, touch, reqStore, emailMeta, auth, pdfBridge, loadWorkorder: (id, user) => loadWorkorder(id, user), loadDoc: (t, id) => loadDoc(t, id), TOTAL_SQL };
+  hooks, FieldError, render, touch, reqStore, emailMeta, auth, pdfBridge, loadWorkorder: (id, user) => loadWorkorder(id, user), loadDoc: (t, id) => loadDoc(t, id), TOTAL_SQL,
+  ftsClause: perf.ftsClause, isFts: perf.isFts };
 require('./lib/companies').register(app, ctx);
 require('./lib/versioning').register(app, ctx);
 require('./lib/routes-extra')(app, ctx);

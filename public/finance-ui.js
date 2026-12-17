@@ -66,7 +66,7 @@ route(/^#\/calculations\/(new|\d+)$/, async (m) => {
   el.innerHTML = `${itemDatalist(items, dlId)}<div class="grid2"><div class="panel"><h2>Details</h2><form id="cHead">${formHtml([
       { name: 'title', label: 'Title *', required: true, value: c.title, wide: true },
       { name: 'customer_id', label: 'Customer', type: 'select', value: c.customer_id, options: [['', '—'], ...customers.map((x) => [x.id, x.name])] },
-      { name: 'workorder_id', label: 'Linked work order', type: 'select', value: c.workorder_id, options: [['', '—'], ...workorders.map((x) => [x.id, x.number + ' — ' + (x.title || '')])] },
+      { name: 'workorder_id', label: 'Linked work order (optional)', type: 'select', value: c.workorder_id, options: [['', '— none —'], ...workorders.map((x) => [x.id, x.number + ' — ' + (x.title || '')])] },
       { name: 'fixed_price', label: 'Fixed price / contract (compare against the agreed amount)', type: 'checkbox', value: c.fixed_price, wide: true },
       { name: 'agreed_amount', label: 'Agreed amount (ex. VAT)', type: 'number', value: c.agreed_amount },
       { name: 'status', label: 'Status', type: 'select', value: c.status, options: [['draft', 'Draft'], ['quoted', 'Quoted'], ['approved', 'Approved'], ['done', 'Done']] },
@@ -89,7 +89,7 @@ route(/^#\/calculations\/(new|\d+)$/, async (m) => {
   const getRows = makeLineEditor($('#cLines'), cols, rows, items, dlId, recalc);
   recalc();
   if (c.compare) { const cm = c.compare; $('#cCmp').innerHTML = `<div class="kv"><div>Budget</div><div>${fmt.money(cm.budget)}</div><div>Actual booked (sell)</div><div>${fmt.money(cm.actual_sell)}</div><div>Hours est. / actual</div><div>${fmt.num(cm.est_hours)} / ${fmt.num(cm.actual_hours)}</div><div>Over budget</div><div class="${cm.overrun ? 'neg' : 'pos'}"><b>${fmt.money(cm.sell_over)}</b> (${cm.over_pct}%)</div><div>Invoiced</div><div>${fmt.money(cm.invoiced)}</div></div>${cm.overrun ? '<p class="small neg">⚠ This job went over the budget.</p>' : ''}`; }
-  const collect = () => { const d = readForm($('#cHead')); d.lines = getRows().map((r) => ({ kind: r.kind, item_id: r.item_id || null, description: r.description || r.desc_item, qty: r.qty, unit: r.unit, unit_cost: r.unit_cost, unit_price: r.unit_price, vat_rate: r.vat_rate })); return d; };
+  const collect = () => { const d = readForm($('#cHead')); d.customer_id = d.customer_id || null; d.object_id = d.object_id || null; d.workorder_id = d.workorder_id || null; d.lines = getRows().map((r) => ({ kind: r.kind, item_id: r.item_id || null, description: r.description || r.desc_item, qty: r.qty, unit: r.unit, unit_cost: r.unit_cost, unit_price: r.unit_price, vat_rate: r.vat_rate })); return d; };
   $('#cSave').onclick = async () => {
     try { const d = collect(); if (isNew) { const r = await api.post('/api/calculations', d); toast('Saved', 'ok'); location.hash = '#/calculations/' + r.id; } else { await api.put('/api/calculations/' + c.id, d); toast('Saved', 'ok'); router(); } }
     catch (e) { toast(e.message, 'error'); }
