@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.22.0
+- **Import a blank or scanned document as a data sheet.** On the Data sheets screen, press **📷 Import document** and choose a photo or scan of a paper form. FieldPlan shows the document and lets you drop fill-in fields (text, number, choice list, yes/no, date, long text) exactly where they belong — drag each field onto the right spot and drag its corner to resize. Mechanics then fill the form in live from the work order, right on top of the original document.
+- **Add-ons.** A new **Settings → Add-ons** screen lists optional modules you can switch on per installation. Modules that are ready work immediately; modules still in preview can be reserved now and switch on automatically in a later update — turning one on changes nothing until then.
+- **Database sharding (preview add-on).** A reserved add-on for spreading the database across several files, so total storage can grow beyond a single file's ~281 TB limit. It is listed as a preview: installing it only reserves the slot; the actual multi-file storage ships in a future update and no data is moved by installing it.
+
 ## 1.21.0
 - **Built to stay fast with very large amounts of data.** FieldPlan now holds up as the database grows into the millions — and keeps the same speed far beyond that — because searching and listing no longer scan the whole database. Every customer, object, work order, quotation, invoice and item list is backed by proper indexes, and the search boxes use a dedicated full-text index, so a search stays about as fast on a huge database as on a small one.
 - **Faster searching everywhere.** Typing in any search box (top bar, customers, objects, work orders, quotations, invoices, items) now finds whole words and the start of words across all relevant fields instantly, and ignores accents. Searching a work order or document by its customer or location name stays just as quick.

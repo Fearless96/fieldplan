@@ -763,7 +763,8 @@ app.delete('/api/attachment/:id', wrap((req, res) => {
 app.get('/files/:id', wrap((req, res) => {
   const a = get('SELECT * FROM attachments WHERE id=?', req.params.id);
   if (!a) return res.status(404).send('Not found');
-  if (a.entity_type !== 'template' && !canAccessEntity(req.user, a.entity_type, a.entity_id)) return res.status(403).send('No permission');
+  // 'template' and 'measurement_form' backgrounds are blank form layouts (no customer data) — any signed-in user who works with data sheets may view them.
+  if (a.entity_type !== 'template' && a.entity_type !== 'measurement_form' && !canAccessEntity(req.user, a.entity_type, a.entity_id)) return res.status(403).send('No permission');
   const inline = /^(image\/|application\/pdf|text\/plain)/.test(a.mime || '') && req.query.download !== '1';
   res.setHeader('Content-Type', a.mime || 'application/octet-stream');
   res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(a.original_name)}`);
@@ -1124,6 +1125,7 @@ require('./lib/orgtools').register(app, ctx);
 require('./lib/purchasing').register(app, ctx);
 require('./lib/calculation').register(app, ctx);
 require('./lib/bookkeeping').register(app, ctx);
+require('./lib/addons').register(app, ctx);
 require('./lib/lastchange').register(app, ctx);
 
 // SPA fallback
