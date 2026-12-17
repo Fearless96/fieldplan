@@ -95,13 +95,18 @@ function normalizeTimes(d, current = {}) {
     if (d[k] === '') d[k] = null;
     if (d[k] != null) { const m = String(d[k]).match(/^(\d{1,2}):(\d{2})/); if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new FieldError(k, 'Enter a time like 08:30'); d[k] = `${m[1].padStart(2, '0')}:${m[2]}`; }
   }
-  for (const k of ['hours', 'travel_hours']) {
+  for (const k of ['hours', 'travel_hours', 'parking_hours']) {
     if (d[k] === '' ) d[k] = null;
     if (d[k] == null) continue;
     const v = Number(String(d[k]).replace(',', '.'));
-    if (isNaN(v) || v < 0 || v > 24) throw new FieldError(k, (k === 'hours' ? 'Hours' : 'Travel hours') + ' must be between 0 and 24');
-    d[k] = Math.round(v * 4) / 4;
+    const label = { hours: 'Hours', travel_hours: 'Travel hours', parking_hours: 'Parking hours' }[k];
+    if (isNaN(v) || v < 0 || v > 24) throw new FieldError(k, label + ' must be between 0 and 24');
+    d[k] = Math.round(v * 4) / 4; // quarter-hour (15 minute) increments
   }
+  if (d.travel_items !== undefined && d.travel_items !== null && d.travel_items !== '') {
+    const n = Math.round(Number(String(d.travel_items).replace(',', '.')));
+    d.travel_items = isNaN(n) || n < 0 ? 0 : Math.min(n, 99);
+  } else if (d.travel_items === '') d.travel_items = null;
   const st = d.start_time !== undefined ? d.start_time : current.start_time, en = d.end_time !== undefined ? d.end_time : current.end_time;
   const timesChanged = d.start_time !== undefined || d.end_time !== undefined;
   if (st && en && timesChanged && d.hours == null) {
@@ -257,6 +262,13 @@ app.get('/api/settings', (req, res) => res.json(getSettings()));
 // endpoint, stored, or logged. The supplied key is hashed and compared against this digest.
 const CREATOR_KEY_SHA256 = 'fc1f426dfbaf17ffc41ddc05724f51ddcc30828e7962c968cffc8993b5c4fd1e';
 const creatorKeyOk = (k) => !!k && crypto.createHash('sha256').update(String(k)).digest('hex') === CREATOR_KEY_SHA256;
+
+// Booking-year lock: a closed year (in year_closes) makes documents dated in it read-only.
+const yearClosed = (y) => !!get('SELECT 1 FROM year_closes WHERE year=?', Number(y));
+function assertBookingOpen(dateStr, field = 'invoice_date') {
+  const y = dateStr ? Number(String(dateStr).slice(0, 4)) : null;
+  if (y && yearClosed(y)) { const e = new FieldError(field, `The ${y} booking year is closed. Reopen it under Finance → Year-end close to make changes.`); e.status = 423; throw e; }
+}
 app.put('/api/settings', role('admin'), wrap((req, res) => {
   const body = { ...(req.body || {}) };
   const creatorKey = body.creator_key; delete body.creator_key; // never persist the key as a setting
@@ -460,7 +472,7 @@ function loadWorkorder(id, user) {
   w.entries = all(`SELECT e.*, u.name user_name, u.color user_color, ae.name admin_edited_by_name FROM wo_entries e JOIN users u ON u.id=e.user_id LEFT JOIN users ae ON ae.id=e.admin_edited_by WHERE e.workorder_id=? ORDER BY e.work_date, e.start_time, e.id`, id)
     .map((e) => ((office && can(user, 'internal_notes.view')) || e.user_id === user.id ? e : { ...e, internal_text: null }));
   // What the customer sees (used on the signing screen and the customer copy): all mechanics, customer text only
-  w.customer_report = w.entries.map((e) => ({ user_name: e.user_name, work_date: e.work_date, start_time: e.start_time, end_time: e.end_time, hours: e.hours, travel_hours: e.travel_hours, text: e.admin_text || e.work_text }));
+  w.customer_report = w.entries.map((e) => ({ user_name: e.user_name, work_date: e.work_date, start_time: e.start_time, end_time: e.end_time, hours: e.hours, travel_hours: e.travel_hours, parking_hours: e.parking_hours, travel_items: e.travel_items, text: e.admin_text || e.work_text }));
   if (!office && !can(user, 'm.colleagues')) w.entries = w.entries.filter((e) => e.user_id === user.id);
   w.materials = all('SELECT m.*, u.name user_name FROM wo_materials m LEFT JOIN users u ON u.id=m.user_id WHERE m.workorder_id=? ORDER BY m.id', id);
   if (!can(user, 'prices.view')) w.materials = w.materials.map(({ unit_price, ...m }) => m);
@@ -471,6 +483,8 @@ function loadWorkorder(id, user) {
   w.measurements = all(`SELECT m.*, u.name user_name FROM measurements m LEFT JOIN users u ON u.id=m.user_id WHERE m.workorder_id=? ${w.object_id ? 'OR (m.object_id=' + Number(w.object_id) + ' AND m.workorder_id IS NULL)' : ''} ORDER BY m.id`, id);
   w.invoice = w.invoice_id && can(user, 'invoices.view') ? get('SELECT id,number,status FROM invoices WHERE id=?', w.invoice_id) : null;
   if (office) w.log = all('SELECT l.*, u.name user_name FROM activity_log l LEFT JOIN users u ON u.id=l.user_id WHERE entity_type=? AND entity_id=? ORDER BY l.id DESC LIMIT 50', 'workorder', id);
+  if (w.copied_by) w.copied_by_name = get('SELECT name FROM users WHERE id=?', w.copied_by)?.name || null;
+  w.my_timer = get('SELECT started_at FROM active_timers WHERE user_id=? AND workorder_id=?', user.id, id) || null;
   return w;
 }
 app.get('/api/workorders/:id', (req, res) => {
@@ -524,7 +538,7 @@ app.post('/api/workorders/:id/entries', wrap((req, res) => {
   if (!mechanicCanSeeWO(req.user, woId)) return res.status(403).json({ error: 'No permission' });
   if (isOffice(req.user) && !can(req.user, 'workorders.edit')) return res.status(403).json({ error: 'No permission' });
   const userId = isOffice(req.user) && req.body.user_id ? req.body.user_id : req.user.id;
-  const d = normalizeTimes(pick(req.body, ['work_date', 'start_time', 'end_time', 'hours', 'travel_hours', 'work_text', 'internal_text']));
+  const d = normalizeTimes(pick(req.body, ['work_date', 'start_time', 'end_time', 'hours', 'travel_hours', 'parking_hours', 'travel_items', 'work_text', 'internal_text']));
   d.workorder_id = woId; d.user_id = userId; d.work_date = d.work_date || today();
   const id = insert('wo_entries', d);
   run("UPDATE workorders SET status='in_progress' WHERE id=? AND status IN ('new','planned')", woId);
@@ -538,7 +552,7 @@ app.put('/api/entries/:id', wrap((req, res) => {
   const office = isOffice(req.user);
   if (!office && e.user_id !== req.user.id) return res.status(403).json({ error: 'You can only edit your own entries' });
   if (office && e.user_id !== req.user.id && !can(req.user, 'workorders.edit', 'report.edit')) return res.status(403).json({ error: 'No permission' });
-  const cols = office && e.user_id !== req.user.id && !can(req.user, 'workorders.edit') ? [] : ['work_date', 'start_time', 'end_time', 'hours', 'travel_hours', 'work_text', 'internal_text'];
+  const cols = office && e.user_id !== req.user.id && !can(req.user, 'workorders.edit') ? [] : ['work_date', 'start_time', 'end_time', 'hours', 'travel_hours', 'parking_hours', 'travel_items', 'work_text', 'internal_text'];
   if (office && can(req.user, 'report.edit')) cols.push('admin_text');
   const d = normalizeTimes(pick(req.body, cols), e);
   if (d.admin_text !== undefined) { d.admin_edited_by = req.user.id; d.admin_edited_at = nowStr(); if (d.admin_text === '') d.admin_text = null; }
@@ -589,6 +603,8 @@ app.post('/api/workorders/:id/sign', wrap((req, res) => {
   if (!mechanicCanSeeWO(req.user, req.params.id) || !can(req.user, isOffice(req.user) ? 'workorders.edit' : 'm.sign')) return res.status(403).json({ error: 'No permission' });
   const { name, signature, remarks } = req.body || {};
   if (!name || !signature || !String(signature).startsWith('data:image/')) return res.status(400).json({ error: 'Name and signature are required' });
+  // Stop any running work timers on this order and roll the elapsed time into the entries before the order is sent in.
+  try { ctx.stopWoTimers?.(Number(req.params.id)); } catch (e) { console.error('timer', e); }
   run("UPDATE workorders SET signed_name=?, signature_data=?, signed_remarks=?, signed_at=?, status=CASE WHEN status IN ('invoiced') THEN status ELSE 'completed' END, completed_at=COALESCE(completed_at, ?) WHERE id=?",
     name, signature, remarks || null, localNow(), localNow(), req.params.id);
   log('workorder', req.params.id, req.user.id, 'signed by customer', name);
@@ -610,6 +626,7 @@ app.post('/api/workorders/:id/invoice', need('invoices.edit'), wrap((req, res) =
   const travelItem = get("SELECT * FROM items WHERE is_labour=1 AND unit='hour' AND active=1 AND (name LIKE '%travel%' OR name LIKE '%reis%') LIMIT 1");
   const id = tx(() => {
     const invDate = today();
+    assertBookingOpen(invDate);
     const invId = insert('invoices', {
       number: nextNumber('invoices', s.invoice_prefix), customer_id: w.customer_id, object_id: w.object_id, workorder_id: w.id, quote_id: w.quote_id,
       invoice_date: invDate, due_date: addDays(invDate, cust?.payment_days || s.payment_days), subject: `${w.number} - ${w.title}`,
@@ -622,10 +639,16 @@ app.post('/api/workorders/:id/invoice', need('invoices.edit'), wrap((req, res) =
     if (w.quote_id && req.body.use_quote !== false) {
       for (const l of all("SELECT * FROM doc_lines WHERE doc_type='quote' AND doc_id=? ORDER BY sort", w.quote_id)) { const { id: _i, doc_type, doc_id, sort: _s, ...rest } = l; addLine(rest); }
     } else {
-      const byUser = all('SELECT e.user_id, u.name, u.hourly_rate, SUM(e.hours) h, SUM(e.travel_hours) t FROM wo_entries e JOIN users u ON u.id=e.user_id WHERE e.workorder_id=? GROUP BY e.user_id', w.id);
+      const travelAsItem = (s.travel_mode || 'hours') === 'item';
+      const travelFlat = get("SELECT * FROM items WHERE active=1 AND (name LIKE '%travel%' OR name LIKE '%reis%' OR name LIKE '%voorrijd%') ORDER BY is_labour LIMIT 1") || travelItem;
+      const parkingItem = get("SELECT * FROM items WHERE active=1 AND (name LIKE '%parking%' OR name LIKE '%parkeer%' OR name LIKE '%parkeren%') LIMIT 1");
+      const vat = num(s.default_vat, 21);
+      const byUser = all('SELECT e.user_id, u.name, u.hourly_rate, SUM(e.hours) h, SUM(e.travel_hours) t, SUM(e.travel_items) ti, SUM(e.parking_hours) pk FROM wo_entries e JOIN users u ON u.id=e.user_id WHERE e.workorder_id=? GROUP BY e.user_id', w.id);
       for (const b of byUser) {
-        if (b.h > 0) addLine({ item_id: labour?.id, code: labour?.code, description: `${labour?.name || 'Labour'} (${b.name})`, qty: b.h, unit: 'hour', unit_price: b.hourly_rate || labour?.price || num(s.default_hourly_rate), vat_rate: labour?.vat_rate ?? num(s.default_vat, 21) });
-        if (b.t > 0) addLine({ item_id: travelItem?.id, code: travelItem?.code, description: `${travelItem?.name || 'Travel time'} (${b.name})`, qty: b.t, unit: 'hour', unit_price: travelItem?.price || num(s.default_travel_rate), vat_rate: travelItem?.vat_rate ?? num(s.default_vat, 21) });
+        if (b.h > 0) addLine({ item_id: labour?.id, code: labour?.code, description: `${labour?.name || 'Labour'} (${b.name})`, qty: b.h, unit: 'hour', unit_price: b.hourly_rate || labour?.price || num(s.default_hourly_rate), vat_rate: labour?.vat_rate ?? vat });
+        if (!travelAsItem && b.t > 0) addLine({ item_id: travelItem?.id, code: travelItem?.code, description: `${travelItem?.name || 'Travel time'} (${b.name})`, qty: b.t, unit: 'hour', unit_price: travelItem?.price || num(s.default_travel_rate), vat_rate: travelItem?.vat_rate ?? vat });
+        if (travelAsItem && b.ti > 0) addLine({ item_id: travelFlat?.id, code: travelFlat?.code, description: `${travelFlat?.name || 'Travel / call-out charge'} (${b.name})`, qty: b.ti, unit: travelFlat?.unit || 'pcs', unit_price: travelFlat?.price || num(s.default_travel_fee), vat_rate: travelFlat?.vat_rate ?? vat });
+        if (b.pk > 0 && (parkingItem || num(s.default_parking_rate) > 0)) addLine({ item_id: parkingItem?.id, code: parkingItem?.code, description: `${parkingItem?.name || 'Parking'} (${b.name})`, qty: b.pk, unit: parkingItem?.unit || 'hour', unit_price: parkingItem?.price || num(s.default_parking_rate), vat_rate: parkingItem?.vat_rate ?? vat });
       }
       for (const m of all('SELECT * FROM wo_materials WHERE workorder_id=?', w.id)) {
         const it = m.item_id ? get('SELECT code FROM items WHERE id=?', m.item_id) : null;
@@ -774,7 +797,7 @@ app.get('/files/:id', wrap((req, res) => {
 }));
 
 // ---------- templates ----------
-const TPL_COLS = ['doc_title', 'name', 'doc_type', 'header_html', 'footer_html', 'intro_default', 'outro_default', 'primary_color', 'font_family', 'font_size', 'logo_attachment_id', 'logo_position', 'logo_width', 'show_item_code', 'show_vat_column', 'show_unit', 'show_signature_block', 'address_position', 'custom_css', 'is_default'];
+const TPL_COLS = ['doc_title', 'name', 'doc_type', 'header_html', 'footer_html', 'intro_default', 'outro_default', 'primary_color', 'font_family', 'font_size', 'logo_attachment_id', 'logo_position', 'logo_width', 'show_item_code', 'show_vat_column', 'show_unit', 'show_signature_block', 'address_position', 'custom_css', 'is_default', 'background_attachment_id'];
 app.get('/api/templates', need('quotes.view', 'invoices.view', 'templates.edit'), (req, res) => res.json(all('SELECT * FROM templates ORDER BY doc_type, is_default DESC, name')));
 app.post('/api/templates', need('templates.edit'), wrap((req, res) => { const d = pick(req.body, TPL_COLS); d.name = d.name || 'New template'; res.json({ id: insert('templates', d) }); }));
 app.put('/api/templates/:id', need('templates.edit'), wrap((req, res) => {
@@ -843,6 +866,7 @@ for (const type of ['quote', 'invoice']) {
     if (d.outro === undefined) d.outro = t?.outro_default || '';
     if (type === 'quote') { d.quote_date = d.quote_date || today(); d.valid_until = d.valid_until || addDays(d.quote_date, s.quote_valid_days); }
     else { d.invoice_date = d.invoice_date || today(); d.due_date = d.due_date || addDays(d.invoice_date, cust?.payment_days || s.payment_days); if (!d.payment_method && cust?.mandate_id) d.payment_method = 'direct_debit'; }
+    if (type === 'invoice') assertBookingOpen(d.invoice_date);
     d.created_by = req.user.id;
     d.company_id = ctx.companyStamp(req);
     const id = tx(() => { const id = insert(table, d); saveLines(type, id, req.body.lines); return id; });
@@ -850,6 +874,7 @@ for (const type of ['quote', 'invoice']) {
   }));
   app.put(`/api/${table}/:id`, need(editP), wrap((req, res) => {
     const upd = pick(req.body, DOC_COLS[type]);
+    if (type === 'invoice') { const cur = get('SELECT invoice_date FROM invoices WHERE id=?', req.params.id); assertBookingOpen(cur?.invoice_date); if (upd.invoice_date) assertBookingOpen(upd.invoice_date); }
     if (req.body.number !== undefined) {
       const num = String(req.body.number).trim();
       const cur = get(`SELECT number, status FROM ${table} WHERE id=?`, req.params.id);
@@ -864,6 +889,7 @@ for (const type of ['quote', 'invoice']) {
     res.json({ ok: true });
   }));
   app.delete(`/api/${table}/:id`, need(['delete', editP]), wrap((req, res) => {
+    if (type === 'invoice') assertBookingOpen(get('SELECT invoice_date FROM invoices WHERE id=?', req.params.id)?.invoice_date);
     tx(() => { run('DELETE FROM doc_lines WHERE doc_type=? AND doc_id=?', type, req.params.id); run(`DELETE FROM ${table} WHERE id=?`, req.params.id); if (type === 'invoice') run('UPDATE workorders SET invoice_id=NULL, status=\'completed\' WHERE invoice_id=?', req.params.id); });
     res.json({ ok: true });
   }));
@@ -921,7 +947,9 @@ function openInvoices() {
 app.post('/api/invoices/:id/payment', need('invoices.edit'), wrap((req, res) => {
   const amount = num(req.body.amount);
   if (!amount) return res.status(400).json({ error: 'Amount required' });
-  const t = { booking_date: req.body.date || today(), amount, description: req.body.description || 'Manual payment', counterparty_name: '', counterparty_iban: '', end_to_end_id: 'manual-' + Date.now() };
+  const bookDate = req.body.date || today();
+  assertBookingOpen(bookDate, 'date');
+  const t = { booking_date: bookDate, amount, description: req.body.description || 'Manual payment', counterparty_name: '', counterparty_iban: '', end_to_end_id: 'manual-' + Date.now() };
   insert('bank_transactions', { ...t, invoice_id: req.params.id, match_type: 'manual', source: 'manual', fingerprint: bank.fingerprint(t) });
   recalcInvoice(req.params.id);
   touch('invoices', Number(req.params.id));
@@ -1067,6 +1095,7 @@ app.get('/api/dashboard', (req, res) => {
   res.json({
     finance: fin,
     wo: { new: st('new'), planned: st('planned'), in_progress: st('in_progress'), completed: st('completed') },
+    plannedThisYear: get("SELECT COUNT(DISTINCT a.workorder_id) c FROM appointments a WHERE a.workorder_id IS NOT NULL AND a.start >= ? AND a.start < ?", `${d.getFullYear()}-01-01`, `${d.getFullYear() + 1}-01-01`).c,
     unplanned: get("SELECT COUNT(*) c FROM workorders w WHERE status IN ('new') AND NOT EXISTS (SELECT 1 FROM appointments a WHERE a.workorder_id=w.id)").c,
     toInvoice: all("SELECT w.id,w.number,w.title,c.name customer_name,w.completed_at FROM workorders w LEFT JOIN customers c ON c.id=w.customer_id WHERE w.status='completed' AND w.invoice_id IS NULL ORDER BY w.completed_at LIMIT 10"),
     openQuotes: get("SELECT COUNT(*) c FROM quotes WHERE status IN ('draft','sent')").c,
@@ -1105,7 +1134,8 @@ app.get('/api/search', role(OFFICE), (req, res) => {
 const ctx = { db, all, get, run, insert, update, pick, wrap, need, can, role, isOffice, getSettings, nextNumber, tx, log, nowStr, today, num, bcrypt, crypto, express,
   mechanicCanSeeWO, mechanicCanSeeObject, openInvoices: () => openInvoices(), recalcInvoice: (id) => recalcInvoice(id), DATA_DIR, UPLOAD_DIR, runtime, PORT: () => PORT,
   hooks, FieldError, render, touch, reqStore, emailMeta, auth, pdfBridge, loadWorkorder: (id, user) => loadWorkorder(id, user), loadDoc: (t, id) => loadDoc(t, id), TOTAL_SQL,
-  ftsClause: perf.ftsClause, isFts: perf.isFts };
+  ftsClause: perf.ftsClause, isFts: perf.isFts, localNow, assertBookingOpen, yearClosed, normalizeTimes };
+require('./lib/routes-v123')(app, ctx);
 require('./lib/companies').register(app, ctx);
 require('./lib/versioning').register(app, ctx);
 require('./lib/routes-extra')(app, ctx);

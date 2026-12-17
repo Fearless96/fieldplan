@@ -161,12 +161,12 @@ function drawReport(tc, w, reload) {
   const people = new Map();
   for (const m of w.mechanics) people.set(m.id, { ...m, entries: [] });
   for (const e of w.entries) { if (!people.has(e.user_id)) people.set(e.user_id, { id: e.user_id, name: e.user_name, color: e.user_color, entries: [] }); people.get(e.user_id).entries.push(e); }
-  const tot = w.entries.reduce((a, e) => ({ h: a.h + (e.hours || 0), t: a.t + (e.travel_hours || 0) }), { h: 0, t: 0 });
-  tc.innerHTML = `<div class="toolbar"><b>Total: ${fmt.num(tot.h)} h work · ${fmt.num(tot.t)} h travel</b><span class="grow"></span>
+  const tot = w.entries.reduce((a, e) => ({ h: a.h + (e.hours || 0), t: a.t + (e.travel_hours || 0), p: a.p + (e.parking_hours || 0), ti: a.ti + (e.travel_items || 0) }), { h: 0, t: 0, p: 0, ti: 0 });
+  tc.innerHTML = `<div class="toolbar"><b>Total: ${fmt.num(tot.h)} h work${tot.t ? ` · ${fmt.num(tot.t)} h travel` : ''}${tot.ti ? ` · ${fmt.num(tot.ti)}× travel` : ''}${tot.p ? ` · ${fmt.num(tot.p)} h parking` : ''}</b>${w.copied_by_customer ? ' <span class="badge accepted">📄 copied by customer</span>' : ''}<span class="grow"></span>
     <span class="muted small">Text in the <span class="internal" style="padding:1px 6px;display:inline">yellow</span> boxes is internal and never shown to the customer. Use “Edit for customer” to shorten or rewrite what the customer sees.</span>
     <button class="btn sm" id="addE" data-perm="workorders.edit">+ Add entry</button></div>
     <div class="report-cols">${[...people.values()].map((p) => `<div class="report-col"><div class="rh" style="background:${esc(p.color)}">${esc(p.name)}<span class="grow"></span>${fmt.num(p.entries.reduce((s, e) => s + (e.hours || 0), 0))} h</div>
-      ${p.entries.map((e) => `<div class="entry"><div class="eh"><b>${fmt.date(e.work_date)}</b>${e.start_time ? `${esc(e.start_time)}–${esc(e.end_time || '')}` : ''} · ${fmt.num(e.hours)} h${e.travel_hours ? ` + ${fmt.num(e.travel_hours)} h travel` : ''}<span class="grow"></span>
+      ${p.entries.map((e) => `<div class="entry"><div class="eh"><b>${fmt.date(e.work_date)}</b>${e.start_time ? `${esc(e.start_time)}–${esc(e.end_time || '')}` : ''} · ${fmt.num(e.hours)} h${e.travel_hours ? ` + ${fmt.num(e.travel_hours)} h travel` : ''}${e.travel_items ? ` + ${fmt.num(e.travel_items)}× travel` : ''}${e.parking_hours ? ` + ${fmt.num(e.parking_hours)} h parking` : ''}<span class="grow"></span>
           <button class="btn sm" data-adm="${e.id}" data-perm="report.edit">✎ Edit for customer</button><button class="btn sm" data-edit="${e.id}" data-perm="workorders.edit">Edit</button></div>
         ${e.admin_text ? `<span class="edited-lbl">✎ Customer text (edited by ${esc(e.admin_edited_by_name || 'office')})</span><div class="txt">${nl2br(e.admin_text)}</div><div class="txt orig" title="Original text by mechanic">${nl2br(e.work_text)}</div>` : `<div class="txt">${nl2br(e.work_text) || '<span class="muted">—</span>'}</div>`}
         ${e.internal_text ? `<div class="internal"><span class="lbl">🔒 Internal — office only</span>${nl2br(e.internal_text)}</div>` : ''}</div>`).join('') || '<div class="empty">No entries yet</div>'}</div>`).join('') || '<div class="empty">No mechanics assigned</div>'}</div>`;
@@ -188,6 +188,7 @@ async function entryDialog(w, e, reload) {
   const defs = [...(e.id ? [] : [{ name: 'user_id', label: 'Employee', type: 'select', empty: false, options: mechs.map((m) => [m.id, m.name + (m.role !== 'mechanic' ? ' (' + tr(ROLE_SHORT[m.role] || m.role) + ')' : '')]) }]),
     { name: 'work_date', label: 'Date', type: 'date', value: e.work_date || todayIso() }, { name: 'start_time', label: 'Start', type: 'time', attrs: 'step="900"' }, { name: 'end_time', label: 'End', type: 'time', attrs: 'step="900"' },
     { name: 'hours', label: 'Hours worked (per 0.25 = 15 min)', type: 'number', step: '0.25', attrs: 'min="0" max="24" inputmode="decimal"' }, { name: 'travel_hours', label: 'Travel hours (per 0.25)', type: 'number', step: '0.25', attrs: 'min="0" max="24" inputmode="decimal"' },
+    { name: 'travel_items', label: 'Travel (flat charges / trips)', type: 'number', step: '1', attrs: 'min="0" max="20" inputmode="numeric"' }, { name: 'parking_hours', label: 'Parking hours (per 0.25)', type: 'number', step: '0.25', attrs: 'min="0" max="24" inputmode="decimal"' },
     { name: 'work_text', label: 'Work carried out (visible to customer)', type: 'textarea', wide: true, rows: 5 },
     { name: 'internal_text', label: '🔒 Internal notes (office only)', type: 'textarea', wide: true, cls: 'internal-ta' }];
   modal({ title: e.id ? 'Edit entry' : 'Add entry', wide: true, body: `<form>${formHtml(defs, e)}</form>`,

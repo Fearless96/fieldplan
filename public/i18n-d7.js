@@ -139,4 +139,29 @@ What it does|Wat het doet|Qué hace|Was es tut|Co robi|Ce qu'il fait
 preview|voorbeeld|vista previa|Vorschau|podgląd|aperçu
 Optional modules you can switch on for this FieldPlan. Some are ready now; others are reserved and become active in a future update — turning one on changes nothing until then.|Optionele modules die je voor deze FieldPlan kunt inschakelen. Sommige zijn nu klaar; andere zijn gereserveerd en worden in een toekomstige update actief — inschakelen verandert tot die tijd niets.|Módulos opcionales que puedes activar para este FieldPlan. Algunos ya están listos; otros están reservados y se activarán en una futura actualización: activarlos no cambia nada hasta entonces.|Optionale Module, die Sie für dieses FieldPlan einschalten können. Einige sind jetzt fertig; andere sind reserviert und werden in einem künftigen Update aktiv — das Einschalten ändert bis dahin nichts.|Opcjonalne moduły, które możesz włączyć dla tego FieldPlan. Niektóre są już gotowe; inne są zarezerwowane i staną się aktywne w przyszłej aktualizacji — włączenie na razie nic nie zmienia.|Modules optionnels que vous pouvez activer pour ce FieldPlan. Certains sont prêts ; d'autres sont réservés et deviendront actifs dans une future mise à jour — les activer ne change rien jusque-là.
 Reserved — it will become active in a future FieldPlan update. Nothing changes in the meantime.|Gereserveerd — het wordt in een toekomstige FieldPlan-update actief. Er verandert ondertussen niets.|Reservado — se activará en una futura actualización de FieldPlan. Mientras tanto nada cambia.|Reserviert — es wird in einem künftigen FieldPlan-Update aktiv. In der Zwischenzeit ändert sich nichts.|Zarezerwowane — stanie się aktywne w przyszłej aktualizacji FieldPlan. W międzyczasie nic się nie zmienia.|Réservé — il deviendra actif dans une future mise à jour de FieldPlan. Rien ne change entre-temps.
+Import document as layout|Document importeren als lay-out|Importar documento como diseño|Dokument als Layout importieren|Importuj dokument jako układ|Importer le document comme mise en page
+Use this layout for|Gebruik deze lay-out voor|Usar este diseño para|Dieses Layout verwenden für|Użyj tego układu do|Utiliser cette mise en page pour
+Document image|Documentafbeelding|Imagen del documento|Dokumentbild|Obraz dokumentu|Image du document
+background document|achtergronddocument|documento de fondo|Hintergrunddokument|dokument tła|document d'arrière-plan
+No background document|Geen achtergronddocument|Sin documento de fondo|Kein Hintergrunddokument|Brak dokumentu tła|Aucun document d'arrière-plan
+Planned this year|Dit jaar gepland|Planificado este año|Dieses Jahr geplant|Zaplanowane w tym roku|Planifié cette année
+Year-end close|Jaarafsluiting|Cierre de año|Jahresabschluss|Zamknięcie roku|Clôture de l'année
+Close off the booking year|Het boekjaar afsluiten|Cerrar el año contable|Das Buchungsjahr abschließen|Zamknij rok księgowy|Clôturer l'exercice comptable
+Closed|Afgesloten|Cerrado|Abgeschlossen|Zamknięty|Clôturé
+Open|Open|Abierto|Offen|Otwarty|Ouvert
+Reopen|Heropenen|Reabrir|Wieder öffnen|Otwórz ponownie|Rouvrir
+Travel hours|Reisuren|Horas de viaje|Reisestunden|Godziny dojazdu|Heures de trajet
+Parking hours|Parkeeruren|Horas de aparcamiento|Parkstunden|Godziny parkowania|Heures de stationnement
+Travel (trips)|Reizen (ritten)|Viajes (trayectos)|Fahrten (Anfahrten)|Dojazdy (przejazdy)|Déplacements (trajets)
+How is travel charged?|Hoe worden reiskosten berekend?|¿Cómo se cobra el desplazamiento?|Wie wird die Anfahrt berechnet?|Jak naliczany jest dojazd?|Comment le déplacement est-il facturé ?
+Per hour (travel time)|Per uur (reistijd)|Por hora (tiempo de viaje)|Pro Stunde (Reisezeit)|Za godzinę (czas dojazdu)|À l'heure (temps de trajet)
+As 1 flat charge per trip|Als 1 vast bedrag per rit|Como 1 tarifa fija por trayecto|Als 1 Pauschale pro Fahrt|Jako 1 stała opłata za przejazd|Comme 1 forfait par trajet
+Flat travel charge (per trip)|Vast voorrijtarief (per rit)|Tarifa fija de desplazamiento (por trayecto)|Anfahrtspauschale (pro Fahrt)|Stała opłata za dojazd (za przejazd)|Forfait de déplacement (par trajet)
+Parking rate (per hour)|Parkeertarief (per uur)|Tarifa de aparcamiento (por hora)|Parktarif (pro Stunde)|Stawka za parkowanie (za godzinę)|Tarif de stationnement (à l'heure)
+Work timer|Werktimer|Temporizador de trabajo|Arbeitstimer|Licznik czasu pracy|Minuteur de travail
+Start timer|Timer starten|Iniciar temporizador|Timer starten|Uruchom licznik|Démarrer le minuteur
+Timer running|Timer loopt|Temporizador en marcha|Timer läuft|Licznik działa|Minuteur en cours
+Start the clock; time is added in 15-minute blocks and stops automatically when the customer signs.|Start de klok; tijd wordt in blokken van 15 minuten geteld en stopt automatisch zodra de klant tekent.|Inicia el reloj; el tiempo se suma en bloques de 15 minutos y se detiene automáticamente cuando el cliente firma.|Starten Sie die Uhr; die Zeit wird in 15-Minuten-Blöcken addiert und stoppt automatisch, sobald der Kunde unterschreibt.|Uruchom zegar; czas jest doliczany w blokach 15 minut i zatrzymuje się automatycznie, gdy klient podpisze.|Démarrez le chrono ; le temps est ajouté par blocs de 15 minutes et s'arrête automatiquement à la signature du client.
+The customer took a copy of the work order|De klant heeft een kopie van de werkbon meegenomen|El cliente se llevó una copia de la orden de trabajo|Der Kunde hat eine Kopie des Auftrags mitgenommen|Klient zabrał kopię zlecenia|Le client a pris une copie de l'ordre de travail
+copied by customer|gekopieerd door klant|copiado por el cliente|vom Kunden kopiert|skopiowane przez klienta|copié par le client
 `);

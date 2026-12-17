@@ -211,9 +211,9 @@ route(/^#\/bookkeeping$/, async () => {
   const tb = document.createElement('div'); tb.className = 'tabs'; el.appendChild(tb);
   const body = document.createElement('div'); el.appendChild(body);
   const views = {
-    revenue: bkRevenue, vat: bkVatReturn, journal: bkJournal, receivables: bkReceivables, payables: bkPayables, reconcile: bkReconcile, batch: bkPaymentBatch, accounts: bkAccounts, vatcodes: bkVatCodes
+    revenue: bkRevenue, vat: bkVatReturn, journal: bkJournal, receivables: bkReceivables, payables: bkPayables, reconcile: bkReconcile, batch: bkPaymentBatch, accounts: bkAccounts, vatcodes: bkVatCodes, close: yearCloseView
   };
-  tabs(tb, [['revenue', 'Revenue'], ['vat', 'VAT return'], ['journal', 'Journal'], ['receivables', 'Debtors'], ['payables', 'Creditors'], ['reconcile', 'Reconciliation'], ['batch', 'Payment batch'], ['accounts', 'GL accounts'], ['vatcodes', 'VAT codes']], 'revenue', (k) => views[k](body));
+  tabs(tb, [['revenue', 'Revenue'], ['vat', 'VAT return'], ['journal', 'Journal'], ['receivables', 'Debtors'], ['payables', 'Creditors'], ['reconcile', 'Reconciliation'], ['batch', 'Payment batch'], ['accounts', 'GL accounts'], ['vatcodes', 'VAT codes'], ['close', 'Year-end close']], 'revenue', (k) => views[k](body));
   bkRevenue(body);
 });
 
@@ -327,6 +327,22 @@ async function bkAccounts(body) {
   $('#glNew').onclick = () => edit(null);
   $$('[data-edit]', body).forEach((b) => (b.onclick = () => edit(rows.find((x) => x.id === Number(b.dataset.edit)))));
 }
+
+// ---------- close off the booking year (used in Finance → Year-end close and the Sales & finance menu) ----------
+async function yearCloseView(host) {
+  const isAdmin = ME.role === 'admin';
+  const r = await api.get('/api/year-closes');
+  const start = Math.min(r.earliest_invoice_year || r.current_year, r.current_year - 1);
+  const years = []; for (let y = r.current_year; y >= start; y--) years.push(y);
+  host.innerHTML = `<div class="panel"><h2>Close off the booking year</h2>
+    <p class="small muted">Closing a year locks every invoice and payment dated in that year — they can no longer be created, changed or deleted — so the figures you filed stay fixed. ${isAdmin ? 'An administrator can reopen a year if a correction is needed.' : 'Only an administrator can close or reopen a year.'}</p>
+    <table class="list"><thead><tr><th>Year</th><th>Status</th><th>Closed</th><th></th></tr></thead><tbody>
+    ${years.map((y) => { const c = r.rows.find((x) => x.year === y); return `<tr><td><b>${y}</b></td><td>${c ? '<span class="badge rejected">🔒 Closed</span>' : '<span class="badge accepted">Open</span>'}</td><td class="small muted">${c ? esc(fmt.dt(c.closed_at)) + (c.closed_by_name ? ' · ' + esc(c.closed_by_name) : '') : ''}</td><td class="r">${isAdmin ? (c ? `<button class="btn sm" data-reopen="${y}">Reopen</button>` : `<button class="btn sm danger" data-close="${y}">Close ${y}</button>`) : ''}</td></tr>`; }).join('')}
+    </tbody></table></div>`;
+  $$('[data-close]', host).forEach((b) => (b.onclick = async () => { const y = b.dataset.close; if (!await confirmBox(`Close the ${y} booking year? Invoices and payments dated in ${y} will be locked.`, 'Close year', 'danger')) return; try { await api.post('/api/year-closes', { year: Number(y) }); toast(`${y} closed`, 'ok'); yearCloseView(host); } catch (e) { fail(e); } }));
+  $$('[data-reopen]', host).forEach((b) => (b.onclick = async () => { const y = b.dataset.reopen; if (!await confirmBox(`Reopen the ${y} booking year? Changes to ${y} become possible again.`, 'Reopen')) return; try { await api.del('/api/year-closes/' + y); toast(`${y} reopened`, 'ok'); yearCloseView(host); } catch (e) { fail(e); } }));
+}
+route(/^#\/year-close$/, async () => { const el = page('Year-end close', '', '<a href="#/bookkeeping">Finance</a>'); const host = document.createElement('div'); el.appendChild(host); yearCloseView(host); });
 
 async function bkVatCodes(body) {
   const rows = await api.get('/api/vat-codes');

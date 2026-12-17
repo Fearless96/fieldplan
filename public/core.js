@@ -300,7 +300,7 @@ const NAV = [
   { href: '#/planning', ico: '📅', label: 'Planning board', perm: ['planning.edit'] }, { href: '#/agenda-preview', ico: '👁', label: 'Mechanic agendas', perm: ['agendas.view', 'planning.edit'] },
   { sec: 'Relations' }, { href: '#/customers', ico: '👥', label: 'Customers', perm: ['customers.view'] }, { href: '#/objects', ico: '📍', label: 'Objects / locations', perm: ['objects.view'] }, { href: '#/customer-forms', ico: '📨', label: 'Customer forms', perm: ['customer_forms'] },
   { sec: 'Sales & finance' }, { href: '#/calculations', ico: '🧮', label: 'Calculations', perm: ['quotes.view', 'invoices.view'] }, { href: '#/quotes', ico: '📝', label: 'Quotations', perm: ['quotes.view'] }, { href: '#/invoices', ico: '💶', label: 'Invoices', perm: ['invoices.view'] },
-  { href: '#/purchasing', ico: '🛒', label: 'Purchasing', perm: ['purchasing'] }, { href: '#/bookkeeping', ico: '📊', label: 'Bookkeeping', perm: ['bookkeeping'] },
+  { href: '#/purchasing', ico: '🛒', label: 'Purchasing', perm: ['purchasing'] }, { href: '#/bookkeeping', ico: '📊', label: 'Bookkeeping', perm: ['bookkeeping'] }, { href: '#/year-close', ico: '🔒', label: 'Year-end close', perm: ['bookkeeping', 'invoices.view'] },
   { href: '#/bank', ico: '🏦', label: 'Bank', perm: ['bank'] },
   { href: '#/holds', ico: '⛔', label: 'Payment holds', perm: ['customers.hold'] }, { href: '#/letters', ico: '📄', label: 'Payment letters', perm: ['letters'] },
   { sec: 'Knowledge' }, { href: '#/manuals', ico: '📖', label: 'Manuals' }, { href: '#/vault', ico: '🔐', label: 'Password vault', perm: ['vault.view'] },

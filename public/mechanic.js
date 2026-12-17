@@ -77,6 +77,16 @@ route(/^#\/m\/wo\/(\d+)(?:\?(.*))?$/, async (id, query) => {
     $$('#mt a').forEach((a) => (a.onclick = () => { tab = a.dataset.k; drawTabs(); show(); }));
   };
   const refresh = async () => { w = await api.get('/api/workorders/' + id); drawTabs(); };
+  const bindTimer = (w) => {
+    const startBtn = $('#tStart'), stopBtn = $('#tStop');
+    if (startBtn) startBtn.onclick = async () => { try { await api.post(`/api/workorders/${w.id}/timer/start`); toast('Timer started', 'ok'); await refresh(); show(); } catch (e) { fail(e); } };
+    if (stopBtn) stopBtn.onclick = async () => { try { const r = await api.post(`/api/workorders/${w.id}/timer/stop`); toast(`Timer stopped — ${fmt.num(r.hours_added)} h added`, 'ok'); await refresh(); show(); } catch (e) { fail(e); } };
+    clearInterval(window._mTimerTick);
+    if (w.my_timer) {
+      const upd = () => { const el = $('#tElapsed'); if (!el) return clearInterval(window._mTimerTick); const m = Math.max(0, Math.floor((Date.now() - new Date(w.my_timer.started_at.replace(' ', 'T')).getTime()) / 60000)); el.textContent = `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
+      upd(); window._mTimerTick = setInterval(upd, 15000); onCleanup(() => clearInterval(window._mTimerTick));
+    }
+  };
   const show = async () => {
     const c = $('#mc');
     const o = w.object, cu = w.customer;
@@ -111,26 +121,32 @@ route(/^#\/m\/wo\/(\d+)(?:\?(.*))?$/, async (id, query) => {
         $('#vaultBox').innerHTML = `<div class="m-card" style="border-left:5px solid var(--warn)"><b>🔑 Codes & passwords for this location</b></div>${list.map(vaultCard).join('')}`;
         bindVaultCards($('#vaultBox'), list);
       }).catch(() => {});
-      if ($('#start')) $('#start').onclick = async () => { await api.post(`/api/workorders/${w.id}/status`, { status: 'in_progress' }); await refresh(); tab = 'work'; drawTabs(); show(); };
+      if ($('#start')) $('#start').onclick = async () => { try { await api.post(`/api/workorders/${w.id}/timer/start`); } catch (e) { await api.post(`/api/workorders/${w.id}/status`, { status: 'in_progress' }); } await refresh(); tab = 'work'; drawTabs(); show(); };
     }
     if (tab === 'work') {
       const mine = w.entries.find((e) => e.user_id === ME.id && e.work_date === todayIso());
-      c.innerHTML = `<div id="others"></div>
+      const travelItemMode = SETTINGS.travel_mode === 'item';
+      c.innerHTML = `${timerHtml(w)}<div id="others"></div>
         <form class="m-card" id="ef"><h3 id="efTitle">${mine ? 'Edit my entry for today' : 'Add my work'}</h3><input type="hidden" name="id">
           <label class="f"><span>Date</span><input type="date" name="work_date" value="${todayIso()}"></label>
           <div class="grid2" style="gap:8px"><label class="f"><span>Start</span><input type="time" name="start_time" step="900"></label><label class="f"><span>End</span><input type="time" name="end_time" step="900"></label></div>
-          <div class="grid2" style="gap:8px"><label class="f"><span>Hours worked</span><input type="number" step="0.25" min="0" max="24" inputmode="decimal" name="hours" placeholder="from start/end"></label><label class="f"><span>Travel hours</span><input type="number" step="0.25" min="0" max="24" inputmode="decimal" name="travel_hours"></label></div>
+          <div class="grid2" style="gap:8px"><label class="f"><span>Hours worked</span><input type="number" step="0.25" min="0" max="24" inputmode="decimal" name="hours" placeholder="from start/end"></label>
+            ${travelItemMode
+              ? '<label class="f"><span>Travel (trips)</span><input type="number" step="1" min="0" max="20" inputmode="numeric" name="travel_items" placeholder="0"></label>'
+              : '<label class="f"><span>Travel hours</span><input type="number" step="0.25" min="0" max="24" inputmode="decimal" name="travel_hours"></label>'}</div>
+          <div class="grid2" style="gap:8px"><label class="f"><span>Parking hours</span><input type="number" step="0.25" min="0" max="24" inputmode="decimal" name="parking_hours" placeholder="0"></label><div></div></div>
           <label class="f"><span>✅ Work carried out — <b>the customer sees this</b></span><textarea name="work_text" rows="5" placeholder="Describe what you did…"></textarea></label>
           <label class="f"><span>🔒 Internal notes — <b>only visible in the office system, never to the customer</b></span><textarea name="internal_text" class="internal-ta" rows="3" placeholder="Advice, remarks for the office, follow-up work, parts to order…"></textarea></label>
           <div class="flex"><button class="btn primary grow" style="justify-content:center">💾 Save</button><button type="button" class="btn hidden" id="efNew">New entry</button></div></form>
         ${w.status === 'in_progress' ? '<button class="btn ok lg" id="done" style="width:100%;justify-content:center;margin-top:6px">✓ Work finished → customer signature</button>' : ''}`;
       const f = $('#ef');
-      const fill = (e) => { for (const k of ['id', 'work_date', 'start_time', 'end_time', 'hours', 'travel_hours', 'work_text', 'internal_text']) $(`[name=${k}]`, f).value = e?.[k] ?? (k === 'work_date' ? todayIso() : ''); $('#efTitle').textContent = e ? `Edit my entry of ${fmt.date(e.work_date)}` : 'Add my work'; $('#efNew').classList.toggle('hidden', !e); };
+      bindTimer(w);
+      const fill = (e) => { for (const k of ['id', 'work_date', 'start_time', 'end_time', 'hours', 'travel_hours', 'travel_items', 'parking_hours', 'work_text', 'internal_text']) { const inp = $(`[name=${k}]`, f); if (inp) inp.value = e?.[k] ?? (k === 'work_date' ? todayIso() : ''); } $('#efTitle').textContent = e ? `Edit my entry of ${fmt.date(e.work_date)}` : 'Add my work'; $('#efNew').classList.toggle('hidden', !e); };
       fill(mine);
       autoHours(f);
       $('#efNew').onclick = () => fill(null);
       const drawOthers = () => {
-        $('#others').innerHTML = w.entries.length ? w.entries.map((e) => `<div class="m-card" style="border-left:5px solid ${esc(e.user_color)}"><div class="flex small"><b>${esc(e.user_name)}${e.user_id === ME.id ? ' (me)' : ''}</b><span class="muted">${fmt.date(e.work_date)} ${e.start_time ? esc(e.start_time) + '–' + esc(e.end_time || '') : ''} · ${fmt.num(e.hours)} h${e.travel_hours ? ' + ' + fmt.num(e.travel_hours) + ' travel' : ''}</span><span class="grow"></span>${e.user_id === ME.id ? `<button class="btn sm" data-ed="${e.id}">Edit</button>` : ''}</div>
+        $('#others').innerHTML = w.entries.length ? w.entries.map((e) => `<div class="m-card" style="border-left:5px solid ${esc(e.user_color)}"><div class="flex small"><b>${esc(e.user_name)}${e.user_id === ME.id ? ' (me)' : ''}</b><span class="muted">${fmt.date(e.work_date)} ${e.start_time ? esc(e.start_time) + '–' + esc(e.end_time || '') : ''} · ${fmt.num(e.hours)} h${e.travel_hours ? ' + ' + fmt.num(e.travel_hours) + ' h travel' : ''}${e.travel_items ? ' + ' + fmt.num(e.travel_items) + '× travel' : ''}${e.parking_hours ? ' + ' + fmt.num(e.parking_hours) + ' h parking' : ''}</span><span class="grow"></span>${e.user_id === ME.id ? `<button class="btn sm" data-ed="${e.id}">Edit</button>` : ''}</div>
           <div style="white-space:pre-wrap;margin-top:4px">${esc(e.work_text) || '<span class="muted">—</span>'}</div>${e.admin_text ? '<div class="small muted">✎ shortened by the office for the customer</div>' : ''}
           ${e.internal_text ? `<div class="internal"><span class="lbl">🔒 My internal note</span>${nl2br(e.internal_text)}</div>` : ''}</div>`).join('') : `<div class="muted" style="margin-bottom:8px">${can('m.colleagues') || ME.role !== 'mechanic' ? 'Nobody has registered work yet.' : 'You have not registered work yet.'}</div>`;
         $$('[data-ed]').forEach((bt) => (bt.onclick = () => { fill(w.entries.find((e) => e.id == bt.dataset.ed)); f.scrollIntoView({ behavior: 'smooth' }); }));
@@ -184,9 +200,10 @@ route(/^#\/m\/wo\/(\d+)(?:\?(.*))?$/, async (id, query) => {
     if (tab === 'sign') {
       const rep = w.customer_report || [];
       const totH = rep.reduce((s, e) => s + (e.hours || 0), 0), totT = rep.reduce((s, e) => s + (e.travel_hours || 0), 0);
+      const totP = rep.reduce((s, e) => s + (e.parking_hours || 0), 0), totTi = rep.reduce((s, e) => s + (e.travel_items || 0), 0);
       c.innerHTML = `<div class="m-card"><h2 style="margin-bottom:4px">Work order ${esc(w.number)}</h2><div>${esc(w.title)}</div><div class="muted">${esc(cu?.name || '')}${o ? ' · ' + esc(o.address) + ', ' + esc(o.city) : ''}</div></div>
         <div class="m-card"><b>Work carried out</b>${rep.map((e) => `<div style="border-bottom:1px solid var(--line);padding:8px 0"><div class="small muted">${esc(e.user_name)} · ${fmt.date(e.work_date)} · ${fmt.num(e.hours)} h</div><div style="white-space:pre-wrap">${esc(e.text)}</div></div>`).join('') || '<div class="muted">No work registered yet</div>'}
-          <div class="flex" style="margin-top:8px;font-size:16px"><b class="grow">Total hours</b><b>${fmt.num(totH)} h</b></div>${totT ? `<div class="flex"><span class="grow">Travel time</span><span>${fmt.num(totT)} h</span></div>` : ''}</div>
+          <div class="flex" style="margin-top:8px;font-size:16px"><b class="grow">Total hours</b><b>${fmt.num(totH)} h</b></div>${totT ? `<div class="flex"><span class="grow">Travel time</span><span>${fmt.num(totT)} h</span></div>` : ''}${totTi ? `<div class="flex"><span class="grow">Travel</span><span>${fmt.num(totTi)}×</span></div>` : ''}${totP ? `<div class="flex"><span class="grow">Parking</span><span>${fmt.num(totP)} h</span></div>` : ''}</div>
         ${w.materials.length ? `<div class="m-card"><b>Materials used</b>${w.materials.map((m) => `<div>${fmt.num(m.qty)} ${esc(m.unit || '')} — ${esc(m.description)}</div>`).join('')}</div>` : ''}
         ${w.signed_at ? `<div class="m-card"><b>✓ Signed by ${esc(w.signed_name)}</b><div class="muted small">${fmt.dt(w.signed_at)}</div>${w.signed_remarks ? `<div>${nl2br(w.signed_remarks)}</div>` : ''}<img src="${w.signature_data}" style="max-width:100%;margin-top:8px;border:1px solid var(--line);border-radius:6px"><button class="btn sm" id="resign" style="margin-top:8px">Sign again</button></div>` : ''}
         <div class="m-card ${w.signed_at ? 'hidden' : ''}" id="sigBox"><b>Customer approval</b><p class="small muted">By signing, the customer confirms the work and hours above.</p>
@@ -194,7 +211,9 @@ route(/^#\/m\/wo\/(\d+)(?:\?(.*))?$/, async (id, query) => {
           <label class="f"><span>Remarks of the customer (optional)</span><textarea id="sr" rows="2"></textarea></label>
           <span class="small muted">Signature *</span><canvas class="sigpad" id="pad"></canvas>
           <div class="flex" style="margin-top:8px"><button class="btn" id="clr">Clear</button><button class="btn ok grow" id="sgn" style="justify-content:center">✍ Sign & complete</button></div></div>
+        <div class="m-card"><label class="check" style="font-size:15px"><input type="checkbox" id="copied" ${w.copied_by_customer ? 'checked' : ''}> 📄 The customer took a copy of the work order</label>${w.copied_by_customer && w.copied_at ? `<div class="small muted">Marked ${esc(fmt.dt(w.copied_at))}${w.copied_by_name ? ' by ' + esc(w.copied_by_name) : ''}</div>` : ''}</div>
         <a class="btn" target="_blank" href="/print/workorder/${w.id}" style="width:100%;justify-content:center">🖨 View / print work order</a>`;
+      if ($('#copied')) $('#copied').onclick = async (e) => { try { await api.post(`/api/workorders/${w.id}/copied`, { value: e.target.checked }); toast('Saved', 'ok'); await refresh(); } catch (er) { fail(er); e.target.checked = !e.target.checked; } };
       let pad;
       const initPad = () => { pad = signaturePad($('#pad')); };
       if (!w.signed_at) initPad();
@@ -209,3 +228,9 @@ route(/^#\/m\/wo\/(\d+)(?:\?(.*))?$/, async (id, query) => {
   };
   drawTabs(); show();
 });
+
+// Work timer card (mechanic): shows a Start button, or a running clock with a Stop button.
+function timerHtml(w) {
+  if (w.my_timer) return `<div class="m-card" style="border-left:5px solid var(--ok)"><div class="flex"><div><b>⏱ Timer running</b><div class="small muted">since ${esc(w.my_timer.started_at.slice(11, 16))} · <span id="tElapsed">…</span> · counts in 15-min blocks</div></div><span class="grow"></span><button class="btn danger" id="tStop">⏹ Stop</button></div></div>`;
+  return `<div class="m-card"><div class="flex"><div><b>⏱ Work timer</b><div class="small muted">Start the clock; time is added in 15-minute blocks and stops automatically when the customer signs.</div></div><span class="grow"></span><button class="btn primary" id="tStart">▶ Start timer</button></div></div>`;
+}

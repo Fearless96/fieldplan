@@ -114,12 +114,28 @@ for (const type of ['quote', 'invoice']) {
 // ---------- layouts & templates ----------
 const PLACEHOLDERS = ['company_name', 'company_address', 'company_zip', 'company_city', 'company_phone', 'company_email', 'company_website', 'company_vat', 'company_coc', 'company_iban', 'company_bic', 'customer_name', 'customer_contact', 'customer_address', 'number', 'date', 'valid_until', 'due_date', 'total', 'subject', 'object_name'];
 route(/^#\/templates$/, async () => {
-  const el = page('Layouts & templates', canFinance() ? '<button class="btn primary" id="newT">+ New layout</button>' : '');
+  const el = page('Layouts & templates', canFinance() ? '<button class="btn" id="impT">📷 Import document</button><button class="btn primary" id="newT">+ New layout</button>' : '');
   const ts = await api.get('/api/templates');
   const grp = { quote: 'Quotations', invoice: 'Invoices', workorder: 'Work orders' };
   el.innerHTML = Object.entries(grp).map(([k, l]) => `<div class="panel"><h2>${l}</h2><table class="list"><tbody>${ts.filter((t) => t.doc_type === k).map((t) => `<tr class="click" onclick="go('#/templates/${t.id}')"><td><span style="display:inline-block;width:14px;height:14px;border-radius:3px;background:${esc(t.primary_color)}"></span></td><td><b>${esc(t.name)}</b></td><td>${t.is_default ? '<span class="badge accepted">default</span>' : ''}</td></tr>`).join('') || '<tr><td class="muted">No layouts</td></tr>'}</tbody></table></div>`).join('');
   if ($('#newT')) $('#newT').onclick = () => modal({ title: 'New layout', body: `<form>${formHtml([{ name: 'name', label: 'Name' }, { name: 'doc_type', label: 'For', type: 'select', empty: false, options: Object.entries(grp) }])}</form>`,
     buttons: [{ label: 'Cancel' }, { label: 'Create', cls: 'primary', onClick: async (c, m) => { const d = readForm($('form', m)); const base = ts.find((t) => t.doc_type === d.doc_type && t.is_default) || {}; const { id: _x, is_default: _d, ...copy } = base; const r = await api.post('/api/templates', { ...copy, ...d }); c(); go('#/templates/' + r.id); } }] });
+  // Import a blank/scanned document (letterhead) → a layout that prints quotations/invoices/work orders on top of it
+  if ($('#impT')) $('#impT').onclick = () => modal({ title: 'Import document as layout', wide: false,
+    body: `<p class="small muted">Upload a photo or scan of your letterhead or a blank company form (PNG or JPG). Documents of this layout print on top of it.</p>
+      <form>${formHtml([{ name: 'name', label: 'Layout name' }, { name: 'doc_type', label: 'Use this layout for', type: 'select', empty: false, options: Object.entries(grp) }])}</form>
+      <label class="f"><span>Document image *</span><input type="file" id="impTfile" accept="image/*"></label>`,
+    buttons: [{ label: 'Cancel' }, { label: 'Import', cls: 'primary', onClick: async (c, m) => {
+      const f = $('#impTfile', m).files[0]; if (!f) return toast('Choose an image of the document', 'error');
+      const d = readForm($('form', m)); d.name = d.name || f.name.replace(/\.[^.]+$/, '') || 'Imported layout';
+      try {
+        const r = await api.post('/api/templates', d);
+        const fd = new FormData(); fd.append('file', f);
+        const up = await fetch(`/api/templates/${r.id}/background`, { method: 'POST', body: fd }).then((x) => x.json());
+        if (!up.attachment_id) throw new Error(up.error || 'Upload failed');
+        c(); go('#/templates/' + r.id);
+      } catch (e) { fail(e); }
+    } }] });
 });
 route(/^#\/templates\/(\d+)$/, async (id) => {
   const t = (await api.get('/api/templates')).find((x) => x.id == id);
@@ -135,12 +151,13 @@ route(/^#\/templates\/(\d+)$/, async (id) => {
     ...(t.doc_type !== 'workorder' ? [{ name: 'intro_default', label: 'Default introduction text', type: 'textarea', wide: true }, { name: 'outro_default', label: 'Default closing text', type: 'textarea', wide: true }] : []),
     { name: 'custom_css', label: 'Extra CSS (advanced)', type: 'textarea', wide: true, cls: 'code' }];
   el.innerHTML = `<div class="tpl-editor"><div><form class="panel" id="tf"><div class="flex" style="margin-bottom:10px"><div id="logoPrev">${t.logo_attachment_id ? `<img src="/files/${t.logo_attachment_id}" style="max-height:50px;max-width:160px">` : '<span class="muted">No logo</span>'}</div><span class="grow"></span><button type="button" class="btn sm" id="logoBtn">Upload logo</button>${t.logo_attachment_id ? '<button type="button" class="btn sm danger" id="logoDel">Remove</button>' : ''}<input type="file" accept="image/*" id="logoIn" class="hidden"></div>
+    <div class="flex" style="margin-bottom:10px"><div id="bgPrev">${t.background_attachment_id ? `<img src="/files/${t.background_attachment_id}" style="max-height:50px;max-width:160px;border:1px solid var(--line)"> <span class="small muted">background document</span>` : '<span class="muted">No background document</span>'}</div><span class="grow"></span><button type="button" class="btn sm" id="bgBtn">📷 Import document</button>${t.background_attachment_id ? '<button type="button" class="btn sm danger" id="bgDel">Remove</button>' : ''}<input type="file" accept="image/*" id="bgIn" class="hidden"></div>
     ${formHtml(defs, t)}<div class="ph-list small"><b>Placeholders</b> (click to insert):<br>${PLACEHOLDERS.map((p) => `<code data-ph="${p}">{{${p}}}</code>`).join('')}</div></form></div>
     <div><iframe id="pv"></iframe></div></div>`;
   let lastTa = $('[name=header_html]');
   $$('#tf textarea').forEach((ta) => ta.addEventListener('focus', () => (lastTa = ta)));
   $$('[data-ph]').forEach((c) => (c.onclick = () => { const s = lastTa.selectionStart; lastTa.value = lastTa.value.slice(0, s) + `{{${c.dataset.ph}}}` + lastTa.value.slice(lastTa.selectionEnd); lastTa.focus(); preview(); }));
-  const data = () => ({ ...readForm($('#tf')), doc_type: t.doc_type, logo_attachment_id: t.logo_attachment_id });
+  const data = () => ({ ...readForm($('#tf')), doc_type: t.doc_type, logo_attachment_id: t.logo_attachment_id, background_attachment_id: t.background_attachment_id });
   const preview = debounce(async () => { if (!$('#tf') || !$('#pv')) return; /* page was left */ const r = await fetch('/print/template-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data()) }); { const html = await r.text(); if ($('#pv')) $('#pv').srcdoc = html; } }, 400);
   $('#tf').oninput = preview; $('#tf').onchange = preview; preview();
   $('#logoBtn').onclick = () => $('#logoIn').click();
@@ -151,6 +168,12 @@ route(/^#\/templates\/(\d+)$/, async (id) => {
     $('#logoPrev').innerHTML = `<img src="/files/${t.logo_attachment_id}" style="max-height:50px;max-width:160px">`; preview();
   };
   if ($('#logoDel')) $('#logoDel').onclick = async () => { t.logo_attachment_id = null; await api.put('/api/templates/' + t.id, { logo_attachment_id: null }); router(); };
+  $('#bgBtn').onclick = () => $('#bgIn').click();
+  $('#bgIn').onchange = async () => {
+    const f = $('#bgIn').files[0]; if (!f) return;
+    try { const fd = new FormData(); fd.append('file', f); const up = await fetch(`/api/templates/${t.id}/background`, { method: 'POST', body: fd }).then((x) => x.json()); if (!up.attachment_id) throw new Error(up.error || 'Upload failed'); t.background_attachment_id = up.attachment_id; router(); } catch (e) { fail(e); }
+  };
+  if ($('#bgDel')) $('#bgDel').onclick = async () => { await api.del(`/api/templates/${t.id}/background`); t.background_attachment_id = null; router(); };
   $('#save').onclick = async () => { await api.put('/api/templates/' + t.id, data()); toast('Layout saved', 'ok'); };
   $('#del').onclick = async () => { if (await confirmBox('Delete this layout?', 'Delete', 'danger')) { await api.del('/api/templates/' + t.id); go('#/templates'); } };
 });

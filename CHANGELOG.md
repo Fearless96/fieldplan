@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.23.0
+- **Import a document as a layout.** The Layouts & templates screen now has a **📷 Import document** button (and a background control inside each layout). Upload a photo or scan of your letterhead or a blank company form, and quotations, invoices and work orders of that layout print on top of it. You can also add or remove the background image on any existing layout.
+- **Dashboard: planned this year.** A new tile shows how many work orders are scheduled in the current calendar year, linking straight to the planning board.
+- **Close off the booking year.** A new **Finance → Year-end close** screen (also under the Sales & finance menu) lets an administrator lock a booking year. Once a year is closed, invoices and payments dated in it can no longer be created, changed or deleted, so filed figures stay fixed. A year can be reopened if a correction is needed.
+- **Travel time & parking for technicians.** Technicians can log travel and parking on their work. Travel is billed the way your company prefers — **per hour** (travel time) or as **one flat charge per trip** — chosen under Settings → Rates & planning. Parking time is entered manually in 15-minute steps. Both appear on the work order and flow into the invoice (priced from a “Travel”/“Parking” item in your list, or the rates in Settings).
+- **Live work timer in quarter hours.** The work order now has a start/stop timer on the phone. Time is counted in 15-minute blocks (minimum 15 minutes) and the timer stops automatically when the customer signs and the work order is sent in.
+- **Mark a work order as copied by the customer.** On the signing screen the technician can tick that the customer took a copy of the work order; the office sees this on the work report.
+
 ## 1.22.0
 - **Import a blank or scanned document as a data sheet.** On the Data sheets screen, press **📷 Import document** and choose a photo or scan of a paper form. FieldPlan shows the document and lets you drop fill-in fields (text, number, choice list, yes/no, date, long text) exactly where they belong — drag each field onto the right spot and drag its corner to resize. Mechanics then fill the form in live from the work order, right on top of the original document.
 - **Add-ons.** A new **Settings → Add-ons** screen lists optional modules you can switch on per installation. Modules that are ready work immediately; modules still in preview can be reserved now and switch on automatically in a later update — turning one on changes nothing until then.
