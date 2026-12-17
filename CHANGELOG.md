@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.24.0
+- **Calculations without a work order.** Pressing **+ New calculation** now asks what you want to make: a calculation **for a work order**, a plain **new calculation** (for a customer, not tied to a job yet), or a **quick non-binding estimate**. Every calculation still gets its own CALC number.
+- **Quick non-binding estimate.** A fast way to price a job: just enter the time needed and the materials — no customer, object, work address or work order required. The sell total is automatically raised by 10% and rounded up to the whole euro, and the screen marks it clearly as a non-binding estimate. Turning it into a quotation carries that surcharge across so the quotation total matches.
+- **Mark-up now shown in the totals.** The calculation totals panel breaks out the subtotal, the mark-up/round-up and the final sell price, and the calculations list shows the final (uplifted) sell.
+
 ## 1.23.0
 - **Import a document as a layout.** The Layouts & templates screen now has a **📷 Import document** button (and a background control inside each layout). Upload a photo or scan of your letterhead or a blank company form, and quotations, invoices and work orders of that layout print on top of it. You can also add or remove the background image on any existing layout.
 - **Dashboard: planned this year.** A new tile shows how many work orders are scheduled in the current calendar year, linking straight to the planning board.

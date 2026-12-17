@@ -45,32 +45,58 @@ async function supplierRepriceDialog(after) {
 }
 
 // =================================================================== CALCULATIONS
+// Compute the sell shown to the office, applying any mark-up and the quick round-up.
+function calcDisplaySell(r) {
+  const base = Number(r.sell_raw != null ? r.sell_raw : r.sell) || 0;
+  let sell = base * (1 + (Number(r.markup_pct) || 0) / 100);
+  if (r.quick) sell = Math.ceil(sell);
+  return sell;
+}
+// Chooser shown by "+ New calculation": work-order calc, plain calc, or a quick non-binding estimate.
+function newCalcChooser() {
+  const m = modal({ title: tr('New calculation'), wide: true,
+    body: `<p class="small muted">${tr('What would you like to make?')}</p>
+      <div class="choices">
+        <button type="button" class="choice" data-pick="wo"><b>${tr('Calculation for a work order')}</b><span class="small muted">${tr('Estimate the cost of an existing job and optionally turn it into a quotation.')}</span></button>
+        <button type="button" class="choice" data-pick="plain"><b>${tr('New calculation')}</b><span class="small muted">${tr('A calculation for a customer, not tied to a work order yet.')}</span></button>
+        <button type="button" class="choice" data-pick="quick"><b>${tr('Quick non-binding estimate')}</b><span class="small muted">${tr('Just time and materials — no customer or location needed. The total is raised by 10% and rounded up.')}</span></button>
+      </div>`,
+    buttons: [{ label: tr('Cancel') }],
+    onOpen: (bg) => { $$('[data-pick]', bg).forEach((b) => (b.onclick = () => { m.close(); const p = b.dataset.pick; location.hash = '#/calculations/new' + (p === 'quick' ? '?quick=1' : p === 'wo' ? '?wo=1' : ''); })); } });
+}
 route(/^#\/calculations$/, async () => {
   const el = page('Calculations', can('quotes.edit') ? '<button class="btn primary" id="cNew">+ New calculation</button>' : '');
-  if ($('#cNew')) $('#cNew').onclick = () => { location.hash = '#/calculations/new'; };
+  if ($('#cNew')) $('#cNew').onclick = () => newCalcChooser();
   const rows = await api.get('/api/calculations');
   el.innerHTML = `<div class="panel">${rows.length ? `<table class="list"><thead><tr><th>Number</th><th>Title</th><th>Customer</th><th>Work order</th><th class="r">Cost</th><th class="r">Sell</th><th class="r">Margin</th><th>Status</th></tr></thead><tbody>
-    ${rows.map((r) => { const margin = (r.sell || 0) - (r.cost || 0); return `<tr class="click" data-id="${r.id}"><td><b>${esc(r.number)}</b></td><td>${esc(r.title || '')}</td><td>${esc(r.customer_name || '')}</td><td>${r.wo_number ? esc(r.wo_number) : ''}</td><td class="r">${fmt.money(r.cost)}</td><td class="r">${fmt.money(r.sell)}</td><td class="r ${margin < 0 ? 'neg' : ''}">${fmt.money(margin)}</td><td><span class="badge">${esc(r.status)}</span></td></tr>`; }).join('')}
+    ${rows.map((r) => { const sell = calcDisplaySell(r); const margin = sell - (Number(r.cost) || 0); return `<tr class="click" data-id="${r.id}"><td><b>${esc(r.number)}</b>${r.quick ? ` <span class="badge">${tr('Quick')}</span>` : ''}</td><td>${esc(r.title || '')}</td><td>${esc(r.customer_name || '')}</td><td>${r.wo_number ? esc(r.wo_number) : ''}</td><td class="r">${fmt.money(r.cost)}</td><td class="r">${fmt.money(sell)}</td><td class="r ${margin < 0 ? 'neg' : ''}">${fmt.money(margin)}</td><td><span class="badge">${esc(r.status)}</span></td></tr>`; }).join('')}
     </tbody></table>` : '<div class="empty">No calculations yet. Make one to estimate what a job will cost.</div>'}</div>`;
   $$('tr.click', el).forEach((tr) => (tr.onclick = () => { location.hash = '#/calculations/' + tr.dataset.id; }));
 });
 
-route(/^#\/calculations\/(new|\d+)$/, async (m) => {
-  const isNew = m[1] === 'new';
+route(/^#\/calculations\/(new|\d+)(?:\?(.*))?$/, async (idOrNew, query) => {
+  const isNew = idOrNew === 'new';
+  const q = qs(query || '');
   const items = await itemsList();
-  const c = isNew ? { lines: [{ kind: 'labour' }], status: 'draft', totals: {} } : await api.get('/api/calculations/' + m[1]);
-  const [customers, workorders] = await Promise.all([api.get('/api/customers').catch(() => []), api.get('/api/workorders').catch(() => [])]);
-  const el = page(isNew ? 'New calculation' : 'Calculation ' + esc(c.number), '<button class="btn primary" id="cSave">Save</button>' + (isNew || !can('quotes.edit') ? '' : ' <button class="btn" id="cQuote">→ Make quotation</button>'), `<a href="#/calculations">Calculations</a> › ${isNew ? 'New' : esc(c.number)}`);
+  const c = isNew ? { lines: [{ kind: 'labour' }], status: 'draft', totals: {}, quick: q.quick ? 1 : 0, workorder_id: q.wo ? null : null } : await api.get('/api/calculations/' + idOrNew);
+  const quick = isNew ? !!q.quick : !!(c.quick || (c.totals && c.totals.quick));
+  const wantWo = isNew && !!q.wo;
+  const [customers, workorders] = quick ? [[], []] : await Promise.all([api.get('/api/customers').catch(() => []), api.get('/api/workorders').catch(() => [])]);
+  const el = page(isNew ? (quick ? 'Quick estimate' : 'New calculation') : 'Calculation ' + esc(c.number), '<button class="btn primary" id="cSave">Save</button>' + (isNew || quick || !can('quotes.edit') ? '' : ' <button class="btn" id="cQuote">→ Make quotation</button>'), `<a href="#/calculations">Calculations</a> › ${isNew ? (quick ? tr('Quick estimate') : 'New') : esc(c.number)}`);
   const dlId = 'cItems';
   const rows = (c.lines || []).map((l) => ({ ...l, desc_item: l.item_id ? ((items.find((x) => x.id === l.item_id)?.code || '') + ' — ' + l.description).replace(/^ — /, '') : l.description }));
-  el.innerHTML = `${itemDatalist(items, dlId)}<div class="grid2"><div class="panel"><h2>Details</h2><form id="cHead">${formHtml([
+  const headDefs = quick ? [
+      { name: 'title', label: 'Title *', required: true, value: c.title || tr('Quick estimate'), wide: true },
+      { name: 'notes', label: 'Notes', type: 'textarea', value: c.notes, wide: true }]
+    : [
       { name: 'title', label: 'Title *', required: true, value: c.title, wide: true },
       { name: 'customer_id', label: 'Customer', type: 'select', value: c.customer_id, options: [['', '—'], ...customers.map((x) => [x.id, x.name])] },
-      { name: 'workorder_id', label: 'Linked work order (optional)', type: 'select', value: c.workorder_id, options: [['', '— none —'], ...workorders.map((x) => [x.id, x.number + ' — ' + (x.title || '')])] },
+      { name: 'workorder_id', label: 'Linked work order (optional)', type: 'select', value: c.workorder_id || (wantWo ? '' : ''), options: [['', '— none —'], ...workorders.map((x) => [x.id, x.number + ' — ' + (x.title || '')])] },
       { name: 'fixed_price', label: 'Fixed price / contract (compare against the agreed amount)', type: 'checkbox', value: c.fixed_price, wide: true },
       { name: 'agreed_amount', label: 'Agreed amount (ex. VAT)', type: 'number', value: c.agreed_amount },
       { name: 'status', label: 'Status', type: 'select', value: c.status, options: [['draft', 'Draft'], ['quoted', 'Quoted'], ['approved', 'Approved'], ['done', 'Done']] },
-      { name: 'notes', label: 'Notes', type: 'textarea', value: c.notes, wide: true }])}</form></div>
+      { name: 'notes', label: 'Notes', type: 'textarea', value: c.notes, wide: true }];
+  el.innerHTML = `${itemDatalist(items, dlId)}${quick ? `<div class="panel" style="border-left:3px solid var(--accent)"><b>${tr('Quick non-binding estimate')}</b><p class="small muted" style="margin:4px 0 0">${tr('No customer or location needed. The total is raised by 10% and rounded up to the whole euro. Not a binding offer.')}</p></div>` : ''}<div class="grid2"><div class="panel"><h2>Details</h2><form id="cHead">${formHtml(headDefs)}</form></div>
     <div class="panel"><h2>Totals</h2><div id="cTot"></div>${c.compare ? '<h2 style="margin-top:14px">Estimate vs actual</h2><div id="cCmp"></div>' : ''}</div></div>
     <div class="panel"><h2>Lines</h2><p class="small muted">Buy-in = your cost, Sell = what you charge. Type in the first box to pick an item from the database, or just type a description.</p><div id="cLines"></div></div>`;
   const cols = [
@@ -80,16 +106,19 @@ route(/^#\/calculations\/(new|\d+)$/, async (m) => {
     { key: 'unit_cost', label: 'Buy-in €', type: 'number', width: '90px' }, { key: 'unit_price', label: 'Sell €', type: 'number', width: '90px' },
     { key: 'vat_rate', label: 'VAT%', type: 'number', width: '60px' }
   ];
+  const markup = quick ? 10 : (Number(c.markup_pct) || 0);
   const recalc = () => {
-    let cost = 0, sell = 0, hours = 0;
-    rows.forEach((r) => { const q = Number(r.qty) || 0; cost += q * (Number(r.unit_cost) || 0); sell += q * (Number(r.unit_price) || 0); if (r.kind === 'labour') hours += q; });
+    let cost = 0, sellRaw = 0, hours = 0;
+    rows.forEach((r) => { const qn = Number(r.qty) || 0; cost += qn * (Number(r.unit_cost) || 0); sellRaw += qn * (Number(r.unit_price) || 0); if (r.kind === 'labour') hours += qn; });
+    let sell = sellRaw * (1 + markup / 100);
+    if (quick) sell = Math.ceil(sell);
     const margin = sell - cost;
-    $('#cTot').innerHTML = `<div class="kv"><div>Estimated hours</div><div>${fmt.num(hours)}</div><div>Total buy-in</div><div>${fmt.money(cost)}</div><div>Total sell (ex. VAT)</div><div><b>${fmt.money(sell)}</b></div><div>Margin</div><div class="${margin < 0 ? 'neg' : ''}"><b>${fmt.money(margin)}</b> (${sell ? Math.round(margin / sell * 100) : 0}%)</div></div>`;
+    $('#cTot').innerHTML = `<div class="kv"><div>Estimated hours</div><div>${fmt.num(hours)}</div><div>Total buy-in</div><div>${fmt.money(cost)}</div>${markup ? `<div>Subtotal sell</div><div>${fmt.money(sellRaw)}</div><div>${quick ? tr('+10% rounded up') : tr('Mark-up') + ' ' + markup + '%'}</div><div>+${fmt.money(sell - sellRaw)}</div>` : ''}<div>Total sell (ex. VAT)</div><div><b>${fmt.money(sell)}</b></div><div>Margin</div><div class="${margin < 0 ? 'neg' : ''}"><b>${fmt.money(margin)}</b> (${sell ? Math.round(margin / sell * 100) : 0}%)</div></div>`;
   };
   const getRows = makeLineEditor($('#cLines'), cols, rows, items, dlId, recalc);
   recalc();
   if (c.compare) { const cm = c.compare; $('#cCmp').innerHTML = `<div class="kv"><div>Budget</div><div>${fmt.money(cm.budget)}</div><div>Actual booked (sell)</div><div>${fmt.money(cm.actual_sell)}</div><div>Hours est. / actual</div><div>${fmt.num(cm.est_hours)} / ${fmt.num(cm.actual_hours)}</div><div>Over budget</div><div class="${cm.overrun ? 'neg' : 'pos'}"><b>${fmt.money(cm.sell_over)}</b> (${cm.over_pct}%)</div><div>Invoiced</div><div>${fmt.money(cm.invoiced)}</div></div>${cm.overrun ? '<p class="small neg">⚠ This job went over the budget.</p>' : ''}`; }
-  const collect = () => { const d = readForm($('#cHead')); d.customer_id = d.customer_id || null; d.object_id = d.object_id || null; d.workorder_id = d.workorder_id || null; d.lines = getRows().map((r) => ({ kind: r.kind, item_id: r.item_id || null, description: r.description || r.desc_item, qty: r.qty, unit: r.unit, unit_cost: r.unit_cost, unit_price: r.unit_price, vat_rate: r.vat_rate })); return d; };
+  const collect = () => { const d = readForm($('#cHead')); d.customer_id = d.customer_id || null; d.object_id = d.object_id || null; d.workorder_id = d.workorder_id || null; if (quick) d.quick = 1; d.lines = getRows().map((r) => ({ kind: r.kind, item_id: r.item_id || null, description: r.description || r.desc_item, qty: r.qty, unit: r.unit, unit_cost: r.unit_cost, unit_price: r.unit_price, vat_rate: r.vat_rate })); return d; };
   $('#cSave').onclick = async () => {
     try { const d = collect(); if (isNew) { const r = await api.post('/api/calculations', d); toast('Saved', 'ok'); location.hash = '#/calculations/' + r.id; } else { await api.put('/api/calculations/' + c.id, d); toast('Saved', 'ok'); router(); } }
     catch (e) { toast(e.message, 'error'); }

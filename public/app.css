@@ -88,6 +88,10 @@ label.f { display: block; margin-bottom: 10px; } label.f > span { display: block
 .modal .mh { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; } .modal .mh h2 { margin: 0; flex: 1; }
 .modal .mb { padding: 16px 18px; max-height: calc(100vh - 220px); overflow-y: auto; } .modal .mf { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; }
 .x { background: none; border: 0; font-size: 22px; cursor: pointer; color: var(--muted); }
+.choices { display: grid; gap: 10px; }
+.choice { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; transition: border-color .12s, background .12s; }
+.choice:hover { border-color: var(--accent); background: rgba(47,127,193,.07); }
+.choice b { font-size: 15px; }
 #toast-root { position: fixed; bottom: 18px; right: 18px; z-index: 60; display: flex; flex-direction: column; gap: 8px; }
 .toast { background: #23384f; color: #fff; padding: 10px 16px; border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.25); animation: tin .2s; max-width: 380px; }
 .toast.error { background: var(--bad); } .toast.ok { background: var(--ok); }
