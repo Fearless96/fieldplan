@@ -323,6 +323,7 @@ route(/^#\/users$/, async () => {
 
 function editUser(u, catalog, reload) {
   const overrides = parseJson(u.permissions);
+  const access = { all: !!u.all_companies, ids: new Set((u.company_ids || []).map(Number)) };
   const defs = [{ name: 'name', label: 'Full name *' }, { name: 'username', label: 'Username *' }, { name: 'role', label: 'Role', type: 'select', empty: false, options: Object.entries(ROLE_LABEL) },
     { name: 'email', label: 'Email', type: 'email' }, { name: 'phone', label: 'Phone' }, { name: 'color', label: 'Agenda colour', type: 'color' },
     { name: 'hourly_rate', label: 'Hourly rate (invoicing)', type: 'number' },
@@ -347,6 +348,7 @@ function editUser(u, catalog, reload) {
       <div id="perms"></div>
       ${u.id ? `<div class="panel-head" style="margin-top:16px"><h2>Password</h2></div><p class="small">Forgotten password? Reset it: you get a temporary password to pass on, and ${esc(u.name)} must choose a new one at the next sign-in.
         <button class="btn sm" id="resetPw">🔑 Reset password</button></p>` : ''}
+      <div id="coAccessWrap"></div>
       ${u.id ? `<div class="panel-head" style="margin-top:16px"><h2>Sign-in</h2></div><p class="small">${u.active_sessions ? `Signed in on ${u.active_sessions} device(s), valid until ${fmt.dt(u.session_until)}.` : 'Not signed in at the moment.'}
         <button class="btn sm danger" id="kick" ${u.active_sessions ? '' : 'disabled'}>Sign out on all devices</button></p>` : ''}`,
     onOpen: (el) => {
@@ -367,11 +369,31 @@ function editUser(u, catalog, reload) {
         modal({ title: 'Temporary password', body: `<p>Give this temporary password to <b>${esc(u.name)}</b> (username <b>${esc(u.username)}</b>):</p><p style="font-size:26px;font-family:monospace;letter-spacing:2px;background:var(--panel-2);padding:10px;text-align:center;border-radius:6px">${esc(r.password)}</p><p class="small muted">At the next sign-in they must choose their own new password. This password is shown only once.</p>`, buttons: [{ label: 'Done', cls: 'primary' }] });
       };
       if ($('#kick', el)) $('#kick', el).onclick = async () => { await api.post(`/api/users/${u.id}/logout`); toast('Signed out on all devices', 'ok'); m.close(); reload(); };
+      // Company access — only shown when more than one company exists
+      (async () => {
+        let st; try { st = await api.get('/api/companies'); } catch { st = null; }
+        const wrap = $('#coAccessWrap', el); if (!wrap || !st || (st.companies || []).length < 2) return;
+        const companies = st.companies;
+        const drawAccess = () => {
+          const isAdmin = ($('[name=role]', el)?.value || u.role) === 'admin';
+          const allOn = isAdmin || access.all;
+          wrap.innerHTML = `<div class="panel-head" style="margin-top:16px"><h2>${tr('Company access')}</h2></div>
+            <p class="small muted">${tr('Choose which companies this profile may open. Data of other companies stays hidden.')}</p>
+            ${isAdmin ? `<p class="small">${tr('Administrators always have access to every company.')}</p>` : `<label class="check" style="display:flex;margin:5px 0"><input type="checkbox" id="coAll" ${access.all ? 'checked' : ''}> <b>${tr('Access to all companies')}</b></label>`}
+            <div class="grid2" id="coList" style="${allOn ? 'opacity:.5;pointer-events:none' : ''}">${companies.map((co) => `<label class="check" style="display:flex;margin:5px 0"><input type="checkbox" data-co="${co.id}" ${allOn || access.ids.has(co.id) ? 'checked' : ''} ${allOn ? 'disabled' : ''}> <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${esc(co.color || '#1f4e8c')};margin-right:6px"></span>${esc(co.name)}${co.is_main ? ' <span class="badge">' + tr('main') + '</span>' : ''}</label>`).join('')}</div>`;
+          if ($('#coAll', el)) $('#coAll', el).onchange = (e) => { access.all = e.target.checked; drawAccess(); };
+          $$('[data-co]', el).forEach((cb) => (cb.onchange = () => { const id = Number(cb.dataset.co); if (cb.checked) access.ids.add(id); else access.ids.delete(id); }));
+        };
+        drawAccess();
+        $('[name=role]', el).addEventListener('change', drawAccess);
+      })();
     },
     buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'primary', onClick: async (close, el) => {
       const d = readForm($('#uf', el)); if (!d.password) delete d.password;
       d.session_days = d.session_days || null;
       d.permissions = JSON.stringify(d.role === 'admin' ? {} : overrides);
+      // company access (sent only when the section was shown — i.e. more than one company exists)
+      if ($('#coAccessWrap', el) && $('#coAccessWrap', el).innerHTML) { d.all_companies = (d.role === 'admin' || access.all) ? 1 : 0; d.company_ids = [...access.ids]; }
       if (u.id) await api.put('/api/users/' + u.id, d); else await api.post('/api/users', d);
       close(); toast('Profile saved', 'ok'); reload();
     } }] });

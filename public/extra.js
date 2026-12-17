@@ -383,7 +383,19 @@ route(/^#\/remote$/, async () => {
       <label class="f"><span>Public address</span><input id="ru" value="${esc(r.public_url)}" placeholder="https://planning.yourcompany.nl"></label></div>
     <button class="btn primary" id="rs">Save & connect</button>
     <details class="small" style="margin-top:12px"><summary>Locked out? Supplier recovery</summary><p class="small muted">If the administrator forgets their password and nobody can reset it, the supplier can — over this same remote address — enter the recovery password on the sign-in screen. That does not log in; it only resets the <b>admin</b> account to the standard (username <span class="code">admin</span>, password <span class="code">admin123</span>) and forces a new password at the next sign-in. Every use is written to the log.</p></details></div>
-    <div class="panel" id="rstat"></div></div>`;
+    <div class="panel" id="rstat"></div></div>
+    <div class="panel" id="rlan"><h2>Workstations on the office network</h2><p class="small muted">Loading this computer's network address…</p></div>`;
+  // Local-network address, so office workstations and phones on the same Wi-Fi/LAN can connect directly.
+  (async () => {
+    const box = $('#rlan'); if (!box) return;
+    let n; try { n = await api.get('/api/network'); } catch { box.innerHTML = ''; return; }
+    const urls = (n.urls || []);
+    box.innerHTML = `<h2>Workstations on the office network</h2>
+      <p class="small">This computer is the <b>main computer (server)</b>. Install FieldPlan on other office computers, choose <b>Workstation</b> in the setup, and they connect here — staff sign in with their own account and see the full office screen. Mechanics' phones on the same Wi-Fi can use the address too. No data is stored on a workstation.</p>
+      <div class="kv"><div>This computer</div><div><b>${esc(n.hostname || '')}</b> · port ${n.port}</div>
+        <div>Network address${urls.length > 1 ? 'es' : ''}</div><div>${urls.length ? urls.map((u) => `<div style="margin-bottom:4px"><a class="code" href="${esc(u)}" target="_blank" rel="noopener" style="word-break:break-all">${esc(u)}</a> <button class="btn sm" onclick="copyText('${esc(u)}','Address copied')">Copy</button></div>`).join('') : '—'}</div></div>
+      <p class="small muted">On a workstation, FieldPlan usually finds this computer automatically. If not, type the address above into the workstation's setup screen. Keep this computer switched on and FieldPlan running.</p>`;
+  })();
   const drawStatus = (r) => {
     const box = $('#rstat'); if (!box) return;
     const openLog = box.querySelector('details')?.open;

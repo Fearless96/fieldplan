@@ -135,7 +135,7 @@ function auth(req, res, next) {
   const ptk = parseCookies(req).fp_ptk;
   if (ptk && pdfBridge.tokenValid(ptk) && (req.path.startsWith('/print') || req.baseUrl === '/print' || req.baseUrl === '/files')) { req.user = SYSTEM_USER(); return next(); }
   const token = parseCookies(req).fp_token || (req.headers.authorization || '').replace('Bearer ', '');
-  const s = token && get(`SELECT u.id,u.username,u.name,u.role,u.color,u.email,u.permissions,u.must_change_password,u.prefs_json,s.expires_at,s.company_id FROM sessions s JOIN users u ON u.id=s.user_id
+  const s = token && get(`SELECT u.id,u.username,u.name,u.role,u.color,u.email,u.permissions,u.must_change_password,u.prefs_json,COALESCE(u.all_companies,0) all_companies,s.expires_at,s.company_id FROM sessions s JOIN users u ON u.id=s.user_id
     WHERE s.token=? AND u.active=1 AND s.expires_at > ?`, token, nowStr());
   if (!s) return res.status(401).json({ error: 'Not logged in or session expired' });
   s.perms = effectivePermissions(s.role, s.permissions);
@@ -238,6 +238,11 @@ app.use('/api', (req, res, next) => {
 });
 
 app.get('/api/me', (req, res) => { const { prefs_json, ...u } = req.user; let prefs = {}; try { prefs = JSON.parse(prefs_json || '{}'); } catch {} res.json({ ...u, prefs, perms: [...req.user.perms], session_expires: req.user.expires_at.replace(' ', 'T') + 'Z' }); });
+// This computer's address(es) on the office network, so an admin can set up workstations and mechanics' phones.
+app.get('/api/network', role('admin'), (req, res) => {
+  const addrs = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
+  res.json({ port: PORT, hostname: os.hostname(), urls: addrs.map((a) => `http://${a}:${PORT}`), supervised: process.env.FIELDPLAN_SUPERVISED === '1' });
+});
 app.put('/api/me/prefs', wrap((req, res) => {
   let prefs = {}; try { prefs = JSON.parse(get('SELECT prefs_json FROM users WHERE id=?', req.user.id)?.prefs_json || '{}'); } catch {}
   if (['light', 'dark', 'system'].includes(req.body.theme)) prefs.theme = req.body.theme;
@@ -282,11 +287,15 @@ app.put('/api/settings', role('admin'), wrap((req, res) => {
 
 // ---------- users ----------
 const USER_COLS = ['username', 'name', 'role', 'email', 'phone', 'color', 'hourly_rate', 'active', 'permissions', 'session_days'];
-app.get('/api/users', role('admin'), (req, res) => res.json(all(`SELECT id,username,name,role,email,phone,color,hourly_rate,active,permissions,session_days,
-  COALESCE(hidden,0) hidden, inactive_since,
+app.get('/api/users', role('admin'), (req, res) => {
+  const rows = all(`SELECT id,username,name,role,email,phone,color,hourly_rate,active,permissions,session_days,
+  COALESCE(hidden,0) hidden, COALESCE(all_companies,0) all_companies, inactive_since,
   (SELECT COUNT(*) FROM sessions s WHERE s.user_id=users.id AND s.expires_at > ?) active_sessions,
   (SELECT MAX(expires_at) FROM sessions s WHERE s.user_id=users.id) session_until FROM users
-  WHERE (${req.query.former === '1' ? '1=1' : 'COALESCE(hidden,0)=0'}) ORDER BY COALESCE(hidden,0), role, name`, nowStr())));
+  WHERE (${req.query.former === '1' ? '1=1' : 'COALESCE(hidden,0)=0'}) ORDER BY COALESCE(hidden,0), role, name`, nowStr());
+  if (ctx.getUserCompanies) for (const u of rows) u.company_ids = ctx.getUserCompanies(u.id).ids;
+  res.json(rows);
+});
 app.get('/api/permissions', role('admin'), (req, res) => res.json({ permissions: PERMISSIONS, defaults: ROLE_DEFAULTS }));
 app.post('/api/users/:id/logout', role('admin'), wrap((req, res) => { run('DELETE FROM sessions WHERE user_id=?', req.params.id); res.json({ ok: true }); }));
 app.get('/api/mechanics', (req, res) => res.json(all("SELECT id,name,color,phone FROM users WHERE role='mechanic' AND active=1 ORDER BY name")));
@@ -300,7 +309,9 @@ app.post('/api/users', role('admin'), wrap((req, res) => {
   if (String(req.body.password).length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
   if (get('SELECT 1 FROM users WHERE username=?', d.username)) return res.status(400).json({ error: 'Username already exists' });
   d.password_hash = bcrypt.hashSync(req.body.password, 10);
-  res.json({ id: insert('users', d) });
+  const id = insert('users', d);
+  if (ctx.setUserCompanies && (req.body.all_companies !== undefined || req.body.company_ids !== undefined)) ctx.setUserCompanies(id, { all: req.body.all_companies, ids: req.body.company_ids });
+  res.json({ id });
 }));
 app.put('/api/users/:id', role('admin'), wrap((req, res) => {
   const d = pick(req.body, USER_COLS);
@@ -315,6 +326,7 @@ app.put('/api/users/:id', role('admin'), wrap((req, res) => {
   if (d.active === 1 || d.active === '1') { d.inactive_since = null; d.hidden = 0; }
   if (req.body.hidden !== undefined) d.hidden = req.body.hidden ? 1 : 0;
   update('users', req.params.id, d);
+  if (ctx.setUserCompanies && (req.body.all_companies !== undefined || req.body.company_ids !== undefined)) ctx.setUserCompanies(Number(req.params.id), { all: req.body.all_companies, ids: req.body.company_ids });
   // rights changed or account disabled → existing sessions end, so the new rights apply immediately on next login
   if (d.active === 0 || d.active === '0' || req.body.password) run('DELETE FROM sessions WHERE user_id=?', req.params.id);
   res.json({ ok: true });

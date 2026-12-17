@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.0
+- **Separate companies, kept apart.** When you run more than one company under the same FieldPlan, each company's customers, objects, work orders, quotations, invoices, purchase orders and calculations are now walled off: a user only ever sees the data of the companies they are allowed to work in. Switching to a company you have no access to is refused, and you no longer even see other companies in the switcher.
+- **The administrator decides who sees what.** On a user's profile (Users & permissions) there's a new **Company access** section: tick **Access to all companies** to give that account the full picture, or pick exactly which companies the account may open. Administrators always have access to everything. (With only one company this stays out of the way and nothing changes.)
+- **Run FieldPlan on a server, connect workstations.** The setup already lets one computer be the **main computer (server)** and the others **workstations** that connect over the office network and sign in with each person's own account. Remote access now shows this computer's **network address** so you can set up a workstation in seconds (type the address, or let it find the server automatically). No data is stored on a workstation — everything lives on the server.
+
 ## 1.24.0
 - **Calculations without a work order.** Pressing **+ New calculation** now asks what you want to make: a calculation **for a work order**, a plain **new calculation** (for a customer, not tied to a job yet), or a **quick non-binding estimate**. Every calculation still gets its own CALC number.
 - **Quick non-binding estimate.** A fast way to price a job: just enter the time needed and the materials — no customer, object, work address or work order required. The sell total is automatically raised by 10% and rounded up to the whole euro, and the screen marks it clearly as a non-binding estimate. Turning it into a quotation carries that surcharge across so the quotation total matches.

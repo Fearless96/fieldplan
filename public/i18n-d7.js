@@ -177,4 +177,9 @@ Quick|Snel|Rápido|Schnell|Szybki|Rapide
 +10% rounded up|+10% afgerond naar boven|+10% redondeado al alza|+10% aufgerundet|+10% zaokrąglone w górę|+10% arrondi au supérieur
 Mark-up|Opslag|Margen|Aufschlag|Narzut|Majoration
 Cancel|Annuleren|Cancelar|Abbrechen|Anuluj|Annuler
+Company access|Bedrijfstoegang|Acceso a empresas|Firmenzugriff|Dostęp do firm|Accès aux sociétés
+Choose which companies this profile may open. Data of other companies stays hidden.|Kies welke bedrijven dit profiel mag openen. Gegevens van andere bedrijven blijven verborgen.|Elija a qué empresas puede acceder este perfil. Los datos de otras empresas permanecen ocultos.|Wählen Sie, welche Unternehmen dieses Profil öffnen darf. Daten anderer Unternehmen bleiben verborgen.|Wybierz, które firmy może otwierać ten profil. Dane innych firm pozostają ukryte.|Choisissez les sociétés que ce profil peut ouvrir. Les données des autres sociétés restent masquées.
+Administrators always have access to every company.|Beheerders hebben altijd toegang tot elk bedrijf.|Los administradores siempre tienen acceso a todas las empresas.|Administratoren haben immer Zugriff auf jedes Unternehmen.|Administratorzy zawsze mają dostęp do każdej firmy.|Les administrateurs ont toujours accès à toutes les sociétés.
+Access to all companies|Toegang tot alle bedrijven|Acceso a todas las empresas|Zugriff auf alle Unternehmen|Dostęp do wszystkich firm|Accès à toutes les sociétés
+main|hoofd|principal|Haupt|główna|principale
 `);
