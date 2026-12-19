@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.27.1
+- **Webmail now fills the page properly.** The embedded mailbox on the Email page's **Webmail** tab was running past the bottom of the window, leaving a blank white strip. It now sizes itself to fit exactly to the bottom edge, and re-fits when you resize or maximise the window.
+
 ## 1.27.0
 - **Version-number fix so updates arrive again.** Because of how versions are compared, "1.26.31" counted as *newer* than "1.26.4", so computers on 1.26.31 saw themselves as already up to date and never offered 1.26.4. This release carries the same changes as 1.26.4 (below) under a clearly newer number, so every computer updates to it. From now the numbering stays simple (1.27.0, 1.27.1, …).
 - Includes everything from 1.26.4:
