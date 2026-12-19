@@ -374,6 +374,32 @@ ipcMain.handle('fp:update-install', async () => {
 });
 ipcMain.handle('fp:update-skip', () => { config.skipVersion = updateState.version; saveConfig(); updateState.status = 'idle'; broadcastUpdate(); });
 ipcMain.handle('fp:new-window', (e, newUser) => { openWindow({ newUser: !!newUser }); });
+// Open a website (e.g. your Hotmail/Outlook/Gmail webmail, or another web app) in its own window
+// inside FieldPlan. It uses a persistent session, so once you sign in to the site it stays signed in.
+const webAppWindows = new Set();
+ipcMain.handle('fp:open-web', (e, opts) => {
+  try {
+    const url = String((opts && opts.url) || '');
+    if (!/^https?:\/\//i.test(url)) return { ok: false, error: 'Only web addresses (http/https) can be opened.' };
+    const title = String((opts && opts.title) || 'FieldPlan');
+    // reuse an open window for the same site instead of stacking duplicates
+    for (const w of webAppWindows) { if (!w.isDestroyed() && w.__fpWebBase === new URL(url).origin) { w.show(); w.focus(); return { ok: true, reused: true }; } }
+    const win = new BrowserWindow({
+      width: 1100, height: 820, minWidth: 700, minHeight: 500, icon: ICON, title, autoHideMenuBar: true, backgroundColor: '#ffffff',
+      webPreferences: { partition: 'persist:webapps', contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: true }
+    });
+    win.__fpWebBase = (() => { try { return new URL(url).origin; } catch { return null; } })();
+    webAppWindows.add(win);
+    win.on('closed', () => webAppWindows.delete(win));
+    win.setMenuBarVisibility(false);
+    // the site may open its own sign-in pop-ups; keep them web-only and in the same signed-in session
+    win.webContents.setWindowOpenHandler(({ url: u }) => (/^https?:\/\//i.test(u)
+      ? { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, webPreferences: { partition: 'persist:webapps', contextIsolation: true, sandbox: true } } }
+      : { action: 'deny' }));
+    win.loadURL(url);
+    return { ok: true };
+  } catch (err) { return { ok: false, error: String((err && err.message) || err) }; }
+});
 // Minimize to the taskbar; clicking FieldPlan in the taskbar brings it back in full screen
 ipcMain.handle('fp:minimize', (e) => {
   const w = BrowserWindow.fromWebContents(e.sender);

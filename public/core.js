@@ -91,6 +91,16 @@ function showFieldError(field, message) {
   return true;
 }
 const fail = (e) => { if (e?.silent) return; if (e?.field) showFieldError(e.field, e.message); toast(e?.message || String(e), 'error'); };
+// Open a website (webmail, a supplier/bank portal, any web app) in a window: inside the FieldPlan
+// desktop app it opens an in-app window that stays signed in; in a normal browser it opens a new tab.
+function openWebApp(url, title) {
+  if (!url) return false;
+  if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+  const D = window.fieldplanDesktop;
+  if (D && D.openWeb) { try { D.openWeb(url, title || 'FieldPlan'); return true; } catch (e) {} }
+  window.open(url, '_blank', 'noopener');
+  return false;
+}
 
 function modal({ title, body, wide, buttons = [], onOpen }) {
   const bg = document.createElement('div'); bg.className = 'modal-bg';

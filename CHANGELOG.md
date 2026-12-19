@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26.31
+- **Open your webmail right inside FieldPlan.** The "Sign in to email" window now has **"Or just open your webmail in a window"** with one-tap buttons for **Hotmail / Outlook.com, Outlook (Microsoft 365), Gmail, iCloud and Yahoo**. It opens the provider's own website — where you log in exactly as you normally would — so you can read and send straight away, using the information from the website itself. No app password or admin setup needed for this.
+- **A real window on your PC, inside the app.** In the installed FieldPlan app these open in their own window that stays signed in (your login is remembered), so you reach your mailbox — or other web apps — through FieldPlan. In a normal browser they open in a new tab. The **"Webmail ↗"** button next to each linked address now opens the same way.
+- Note: opening your webmail lets you use your mail by hand; it does not link the mailbox for FieldPlan's automatic e-mails (quotations, invoices, confirmations) — for that, use "Sign in with Microsoft/Google" or address + password.
+
 ## 1.26.3
 - **"Sign in with Microsoft" now links your mailbox properly — no secret needed.** The Microsoft (and Google) sign-in now uses **PKCE**, so an administrator can register Microsoft as a simple **public client** (no client secret to create or manage) and the mailbox links correctly for sending and reading. This fixes sign-ins that previously failed after registering a secret-less app.
 - **Reuses the account you're already signed in to on the PC.** In the installed app the sign-in opens in its own window on the same FieldPlan profile, so the Microsoft/Google account you already used is offered for one-click linking — you don't retype your password every time.

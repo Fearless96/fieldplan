@@ -208,6 +208,9 @@ function mailSignIn({ onDone, email = '', intro = '', company = false } = {}) {
           { name: 'imap_security', label: 'IMAP security', type: 'select', options: [['ssl', 'SSL/TLS (usually port 993)'], ['starttls', 'STARTTLS (usually port 143)'], ['none', 'None (not recommended)']] }].map((f) => field(f)).join('')}</div></details></form>
     <div id="siMsg" class="small" style="margin-top:8px"></div>
     <p class="small muted">${tr('Sign in with your own email address and password. For Gmail and Microsoft, use the "Sign in with…" button above when it is shown — it opens the provider\'s own page, so you do not need an app password. iCloud and Yahoo still need an app password (one tap above). The password is stored encrypted on the main computer.')}</p>
+    <details class="small" style="margin-top:8px"><summary>${tr('Or just open your webmail in a window')}</summary>
+      <p class="small muted" style="margin:6px 0">${tr('Opens your e-mail provider\'s own website inside FieldPlan. You log in there on the provider\'s page and can read and send straight away. (This does not link the mailbox for automatic FieldPlan e-mails — use the buttons above for that.)')}</p>
+      <div class="prov-pick" id="siWebmail"></div></details>
     <p class="small"><a href="/api/mail/guide.pdf" target="_blank" rel="noopener">📄 <b>${tr('Open the step-by-step sign-in guide (PDF)')}</b> ↗</a></p>`,
     onOpen: (el) => {
       const finishOAuth = async (oauthProvider) => {
@@ -241,6 +244,10 @@ function mailSignIn({ onDone, email = '', intro = '', company = false } = {}) {
         else if (provider === '' && b.dataset.p === '') hint.innerHTML = `<span class="muted">${tr('The servers are detected automatically from your email address.')}</span>`;
         else hint.innerHTML = '';
       }));
+      // "open your webmail in a window" — the provider's own website, opened inside FieldPlan (stays signed in)
+      const WEBMAIL = [['📨 ' + tr('Hotmail / Outlook.com'), 'https://outlook.live.com/mail/'], ['🏢 ' + tr('Outlook (Microsoft 365)'), 'https://outlook.office.com/mail/'], ['📧 Gmail', 'https://mail.google.com/'], ['☁️ iCloud', 'https://www.icloud.com/mail'], ['🟣 Yahoo', 'https://mail.yahoo.com/']];
+      const wm = $('#siWebmail', el);
+      if (wm) { wm.innerHTML = WEBMAIL.map(([l, u]) => `<button type="button" class="prov-btn" data-wm="${esc(u)}" title="${esc(u)}">${l} ↗</button>`).join(''); $$('[data-wm]', wm).forEach((b) => (b.onclick = () => openWebApp(b.dataset.wm, 'Webmail'))); }
     },
     buttons: [{ label: 'Cancel' }, { label: 'Sign in', cls: 'primary', onClick: async (c, el) => {
       const d = readForm($('#siF', el)); d.read_replies = !!d.read_replies; d.company = company;
@@ -268,13 +275,14 @@ async function mailAddressList(el, reload, inline = false) {
   el.innerHTML = `${inline ? '<h2>✉ My email addresses</h2><p class="small muted">Sign in with one or more mailboxes. Emails to customers are sent from your default address (★), or choose another one when sending. Replies to all of them are recognised.</p>' : ''}
     ${r.accounts.length ? `<div class="mail-addrs">${r.accounts.map((a) => `<div class="mail-addr" data-id="${a.id}"><div class="grow"><b class="notr">${esc(a.email)}</b> ${a.is_default ? '<span class="badge accepted">★ default</span>' : ''}${a.active ? '' : ' <span class="badge">off</span>'}
         <div class="small muted"><span class="notr">${esc(a.from_name || '')}</span>${a.imap_enabled ? ` · <span>replies are read</span>${a.last_error ? ` · <span style="color:var(--bad)">${esc(a.last_error)}</span>` : ''}` : ''}</div></div>
-        <div class="flex wrap">${a.webmail ? `<a class="btn sm" href="${esc(a.webmail)}" target="_blank" rel="noopener" title="Open the mailbox in the browser">Webmail ↗</a>` : ''}${a.is_default ? '' : '<button class="btn sm" data-def>★ Make default</button>'}<button class="btn sm" data-edit>Settings</button><button class="btn sm danger" data-out>Sign out</button></div></div>`).join('')}</div>`
+        <div class="flex wrap">${a.webmail ? `<button class="btn sm" data-webmail="${esc(a.webmail)}" title="Open the mailbox in a window">Webmail ↗</button>` : ''}${a.is_default ? '' : '<button class="btn sm" data-def>★ Make default</button>'}<button class="btn sm" data-edit>Settings</button><button class="btn sm danger" data-out>Sign out</button></div></div>`).join('')}</div>`
       : `<div class="empty">No email address linked yet</div>`}
     <div class="flex wrap" style="margin-top:10px"><button class="btn primary" data-add>＋ ${r.accounts.length ? 'Sign in with another address' : 'Sign in to email'}</button></div>
     ${r.company ? `<p class="small muted" style="margin-top:8px"><span>Without your own address, emails go out from the company account:</span> <b class="notr">${esc(r.company.email)}</b></p>` : ''}`;
   $('[data-add]', el).onclick = () => mailSignIn({ onDone: reload });
   $$('.mail-addr', el).forEach((row) => {
     const a = r.accounts.find((x) => x.id == row.dataset.id);
+    if ($('[data-webmail]', row)) $('[data-webmail]', row).onclick = () => openWebApp(a.webmail, a.email);
     if ($('[data-def]', row)) $('[data-def]', row).onclick = async () => { await api.post(`/api/mail/accounts/${a.id}/default`); toast('Default address changed', 'ok'); reload(); };
     $('[data-out]', row).onclick = async () => { if (await yesNo('Sign out of this email address?', `${a.email}: FieldPlan no longer sends from it or reads replies in it. Emails sent earlier stay in the history.`)) { await api.del('/api/mail/accounts/' + a.id); toast('Signed out', 'ok'); reload(); } };
     $('[data-edit]', row).onclick = () => {

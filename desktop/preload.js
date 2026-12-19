@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('fieldplanDesktop', {
   saveSetup: (cfg) => ipcRenderer.invoke('fp:save-setup', cfg),
   openSetup: () => ipcRenderer.invoke('fp:open-setup'),
   newWindow: (asOtherUser) => ipcRenderer.invoke('fp:new-window', asOtherUser),
+  openWeb: (url, title) => ipcRenderer.invoke('fp:open-web', { url, title }),
   minimize: () => ipcRenderer.invoke('fp:minimize'),
   releases: () => ipcRenderer.invoke('fp:releases'),
   rollback: (opts) => ipcRenderer.invoke('fp:rollback', opts),
