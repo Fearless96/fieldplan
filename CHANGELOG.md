@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26.1
+- **Character size / scaling shows the names and the percentage again.** The picker options now read **"1 — Normal (100%)", "2 — Large (112%)", "3 — Larger (125%)", "4 — Extra large (140%)", "5 — Biggest (160%)"**, with the "Character size / scaling" label in front.
+- **Sign in to email without an app password.** For **Gmail** and **Microsoft** (Office 365 / Outlook / Hotmail) you can now sign in the normal way: a **"Sign in with Google"** / **"Sign in with Microsoft"** button opens the provider's own web page, you log in there, and the mailbox is linked back automatically — no app password to create. This needs a one-time, free setup by the administrator (Settings → Email → *Sign in with Google / Microsoft*): register an app with Google/Microsoft and paste the keys; the exact redirect address to use is shown on screen. Plain email-address-and-password sign-in still works for all other mail servers, and iCloud/Yahoo keep the one-tap app-password link.
+- **Clearer provider hint.** The app-password / web sign-in hint under the provider picker now names the provider you selected and only shows for that one, instead of appearing to belong to Gmail.
+
 ## 1.26.0
 - **Character size / scaling now 1–5.** The text-size picker shows a clear **"Character size / scaling"** label and its options are now simply **1, 2, 3, 4, 5** (1 = normal) instead of "A Normal / A Large …".
 - **Sign in to email with your own account.** Linking a mailbox now starts by picking your provider — **Gmail, Office 365, Outlook / Hotmail, iCloud or Yahoo** (or "Other") — and then just your email address and password; the mail servers are filled in and tested automatically. Because those providers block plain logins over mail, each one shows a one-tap **"Create an app password"** link straight to the right page. Custom/business domains are still detected automatically.

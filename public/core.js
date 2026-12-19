@@ -160,7 +160,7 @@ function setTextSize(opt, save = true) {
   applyTextSize(opt);
   if (save && ME) api.put('/api/me/prefs', { text_size: Number(opt) }).catch(() => {});
 }
-const textSizeSelect = (cls = '') => `<label class="textsize-field"><span class="textsize-label">Character size / scaling</span><select class="textsize-select ${cls}" title="Character size / scaling" onchange="setTextSize(this.value)">${TEXT_SIZES.map(([v, l]) => `<option value="${v}" title="${esc(l)}" ${textSizePref() == v ? 'selected' : ''}>${esc(v)}${Number(v) === 1 ? ' — ' + l : ''}</option>`).join('')}</select></label>`;
+const textSizeSelect = (cls = '') => `<label class="textsize-field"><span class="textsize-label">Character size / scaling</span><select class="textsize-select ${cls}" title="Character size / scaling" onchange="setTextSize(this.value)">${TEXT_SIZES.map(([v, l, s]) => `<option value="${v}" ${textSizePref() == v ? 'selected' : ''}>${esc(v)} — ${esc(l)} (${Math.round(s * 100)}%)</option>`).join('')}</select></label>`;
 function adoptUserTextSize() { if (ME?.prefs?.text_size && Number(ME.prefs.text_size) !== textSizePref()) setTextSize(Number(ME.prefs.text_size), false); else applyTextSize(); }
 
 // ---------- formatting ----------

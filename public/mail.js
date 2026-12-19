@@ -166,14 +166,39 @@ const SIGNIN_PROVIDERS = [
   ['yahoo', 'Yahoo', '🟣', 'https://login.yahoo.com/account/security/app-passwords'],
   ['', 'Other', '⚙️', '']
 ];
+// open the provider's own sign-in page (Google / Microsoft) in a popup and wait for it to finish — no app password needed
+function mailOAuthPopup(oauthProvider, { company = false, from_name = '', make_default = false } = {}) {
+  return new Promise((resolve) => {
+    const q = new URLSearchParams({ provider: oauthProvider });
+    if (company) q.set('company', '1');
+    if (make_default) q.set('make_default', '1');
+    if (from_name) q.set('from_name', from_name);
+    const w = 520, h = 640, left = Math.max(0, (screen.width - w) / 2), top = Math.max(0, (screen.height - h) / 2);
+    const popup = window.open('/api/mail/oauth/start?' + q.toString(), 'fp_oauth', `width=${w},height=${h},left=${left},top=${top}`);
+    if (!popup) { resolve({ ok: false, error: tr('Allow pop-ups for this site, then try the sign-in button again.') }); return; }
+    let done = false;
+    const onMsg = (e) => {
+      if (!e.data || (e.data.type !== 'fp-oauth-ok' && e.data.type !== 'fp-oauth-err')) return;
+      done = true; cleanup();
+      resolve(e.data.type === 'fp-oauth-ok' ? { ok: true, message: e.data.message } : { ok: false, error: e.data.message });
+    };
+    const timer = setInterval(() => { if (popup.closed && !done) { done = true; cleanup(); resolve({ ok: false, cancelled: true }); } }, 600);
+    function cleanup() { clearInterval(timer); window.removeEventListener('message', onMsg); try { popup.close(); } catch (e) {} }
+    window.addEventListener('message', onMsg);
+  });
+}
 function mailSignIn({ onDone, email = '', intro = '', company = false } = {}) {
   let provider = '';
+  let oauth = { google: false, microsoft: false }; // filled once /api/mail/providers answers
+  const PROV_OAUTH = { gmail: 'google', m365: 'microsoft', outlook: 'microsoft' };
+  const PROV_LABEL = Object.fromEntries(SIGNIN_PROVIDERS.map(([k, l]) => [k, l]));
   const m = modal({ title: company ? '✉ Sign in — company email account' : '✉ Sign in to email', body: `${intro ? `<p>${esc(intro)}</p>` : ''}
+    <div id="siOAuth" class="prov-pick" style="margin-bottom:10px;display:none"></div>
     <label class="f"><span>${tr('Your email provider')}</span>
       <div class="prov-pick" id="siProv">${SIGNIN_PROVIDERS.map(([k, l, ic]) => `<button type="button" class="prov-btn" data-p="${k}" data-app="${esc(SIGNIN_PROVIDERS.find((x) => x[0] === k)[3] || '')}">${ic} ${esc(tr(l))}</button>`).join('')}</div></label>
     <div id="siAppHint" class="small" style="margin:2px 0 8px"></div>
     <form id="siF" autocomplete="off">${formHtml([{ name: 'email', label: 'Email address *', type: 'email', required: true, value: email, placeholder: 'name@company.com' },
-      { name: 'password', label: 'Password / app password *', type: 'password', required: true, attrs: 'autocomplete="new-password"' },
+      { name: 'password', label: 'Password *', type: 'password', required: true, attrs: 'autocomplete="new-password"' },
       { name: 'from_name', label: 'Name shown to the recipient', value: company ? (SETTINGS.company_name || '') : ME.name },
       { name: 'read_replies', label: 'Read replies from this mailbox (recognised automatically and stored with the record)', type: 'checkbox', wide: true, value: 1 }])}
       <details id="siAdv" class="small" style="margin-top:6px"><summary>Advanced: server settings (normally found automatically)</summary>
@@ -182,13 +207,35 @@ function mailSignIn({ onDone, email = '', intro = '', company = false } = {}) {
           { name: 'username', label: 'Username (usually your email address)' }, { name: 'imap_host', label: 'Incoming mail server (IMAP)', placeholder: 'automatic' }, { name: 'imap_port', label: 'IMAP port', type: 'number' },
           { name: 'imap_security', label: 'IMAP security', type: 'select', options: [['ssl', 'SSL/TLS (usually port 993)'], ['starttls', 'STARTTLS (usually port 143)'], ['none', 'None (not recommended)']] }].map((f) => field(f)).join('')}</div></details></form>
     <div id="siMsg" class="small" style="margin-top:8px"></div>
-    <p class="small muted">${tr('Sign in with your own email account. Gmail, Office 365, Outlook, Hotmail, iCloud and Yahoo need an app password (one tap above) instead of your normal password. The password is stored encrypted on the main computer.')}</p>`,
+    <p class="small muted">${tr('Sign in with your own email address and password. For Gmail and Microsoft, use the "Sign in with…" button above when it is shown — it opens the provider\'s own page, so you do not need an app password. iCloud and Yahoo still need an app password (one tap above). The password is stored encrypted on the main computer.')}</p>`,
     onOpen: (el) => {
+      const finishOAuth = async (oauthProvider) => {
+        const msg = $('#siMsg', el); msg.innerHTML = `<span class="muted">${esc(tr('Opening the sign-in page…'))}</span>`;
+        const r = await mailOAuthPopup(oauthProvider, { company, from_name: readForm($('#siF', el)).from_name || '', make_default: false });
+        if (r.ok) { m.close(); toast(tr('Signed in'), 'ok'); onDone?.(r); return; }
+        if (r.cancelled) { msg.innerHTML = `<span class="muted">${esc(tr('Sign-in was cancelled.'))}</span>`; return; }
+        msg.innerHTML = `<span style="color:var(--bad)">✗ ${esc(r.error || tr('Sign in failed'))}</span>`;
+      };
+      const renderOAuth = () => {
+        const box = $('#siOAuth', el); const btns = [];
+        if (oauth.google) btns.push(`<button type="button" class="prov-btn sel" data-oauth="google">📧 ${tr('Sign in with Google')} ↗</button>`);
+        if (oauth.microsoft) btns.push(`<button type="button" class="prov-btn sel" data-oauth="microsoft">🏢 ${tr('Sign in with Microsoft')} ↗</button>`);
+        if (!btns.length) { box.style.display = 'none'; return; }
+        box.innerHTML = btns.join('');
+        box.style.display = '';
+        $$('[data-oauth]', box).forEach((b) => (b.onclick = () => finishOAuth(b.dataset.oauth)));
+      };
+      fetch('/api/mail/providers', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => { oauth = d.oauth || oauth; renderOAuth(); }).catch(() => {});
       $$('#siProv .prov-btn', el).forEach((b) => (b.onclick = () => {
         provider = b.dataset.p;
         $$('#siProv .prov-btn', el).forEach((x) => x.classList.toggle('sel', x === b));
         const hint = $('#siAppHint', el);
-        hint.innerHTML = provider && b.dataset.app ? `🔑 ${tr('This provider needs an app password.')} <a href="${esc(b.dataset.app)}" target="_blank" rel="noopener"><b>${tr('Create an app password')} ↗</b></a>` : (provider === '' && b.dataset.p === '' ? `<span class="muted">${tr('The servers are detected automatically from your email address.')}</span>` : '');
+        const name = tr(PROV_LABEL[provider] || '');
+        const op = PROV_OAUTH[provider];
+        if (op && oauth[op]) hint.innerHTML = `✅ ${tr('For')} <b class="notr">${esc(name)}</b> ${tr('use the "Sign in with…" button above — no app password needed.')}`;
+        else if (provider && b.dataset.app) hint.innerHTML = `🔑 <b class="notr">${esc(name)}</b> ${tr('needs an app password.')} <a href="${esc(b.dataset.app)}" target="_blank" rel="noopener"><b>${tr('Create an app password')} ↗</b></a>`;
+        else if (provider === '' && b.dataset.p === '') hint.innerHTML = `<span class="muted">${tr('The servers are detected automatically from your email address.')}</span>`;
+        else hint.innerHTML = '';
       }));
     },
     buttons: [{ label: 'Cancel' }, { label: 'Sign in', cls: 'primary', onClick: async (c, el) => {
@@ -263,12 +310,31 @@ new MutationObserver(() => {
     { name: 'mail_check_minutes', label: 'Check mailboxes for replies every … minutes', type: 'number', value: SETTINGS.mail_check_minutes || 5 }])}
     <p class="small muted">Automatic emails go out from the account of the person who planned / completed the work, or else from the company account.</p>`;
   form.appendChild(auto);
-  box.innerHTML = '<div class="panel" id="coMail"></div><div class="panel" id="mailTpl"></div>';
+  box.innerHTML = '<div class="panel" id="coMail"></div><div class="panel" id="coOauth"></div><div class="panel" id="mailTpl"></div>';
   const loadAcc = async () => { mailAccountForm($('#coMail'), await api.get('/api/mail/company-account'), { title: '✉ Company email account',
     intro: '<p class="small muted">Used by everyone who has not linked an own mailbox, and for automatic emails. Tip: use a shared address like info@ or administratie@. Each user can link an own mailbox under My account.</p><p><button type="button" class="btn primary" id="coSignin">✉ Sign in with address and password</button> <span class="small muted">or fill in the server details below</span></p>',
     testBody: { which: 'company' }, onSave: async (d) => { await api.put('/api/mail/company-account', d); loadAcc(); }, onDelete: async () => { await api.del('/api/mail/company-account'); loadAcc(); } })
     ; const b = $('#coSignin'); if (b) b.onclick = () => mailSignIn({ company: true, onDone: () => loadAcc() }); };
   loadAcc();
+  // one-time setup so staff can sign in to Gmail / Microsoft on the provider's own page (no app password)
+  const loadOauth = () => api.get('/api/mail/oauth/config').then((o) => {
+    const prov = (key, name, help) => `<details class="tpl-edit" data-prov="${key}"${o[key].configured ? '' : ''}><summary><b>${esc(name)}</b> ${o[key].configured ? '<span class="badge accepted">✓ on</span>' : '<span class="badge">off</span>'}${o[key].env ? ' <span class="badge in_progress">from server</span>' : ''}</summary>
+      <p class="small muted">${esc(help)}</p>
+      <div class="form-grid">${field({ name: 'client_id', label: 'Client ID', wide: true, value: o[key].client_id })}${field({ name: 'client_secret', label: o[key].has_secret ? 'Client secret (leave empty to keep the saved one)' : 'Client secret', type: 'password', wide: true, attrs: 'autocomplete="new-password"', placeholder: o[key].has_secret ? '••••••••' : '' })}</div>
+      <div class="flex wrap" style="margin-top:6px"><button type="button" class="btn sm primary" data-save>Save</button>${o[key].has_secret || o[key].client_id ? '<button type="button" class="btn sm danger" data-clear>Remove</button>' : ''}</div></details>`;
+    $('#coOauth').innerHTML = `<h2>Sign in with Google / Microsoft (no app password)</h2>
+      <p class="small muted">Register a free app once with Google and/or Microsoft, then paste the keys here. After that, everyone can link their mailbox with one click — they just sign in on Google's or Microsoft's own page. Use this exact redirect URL in both registrations:</p>
+      <p><span class="code notr" id="oauthRedir">${esc(o.redirect_uri)}</span> <button type="button" class="btn sm" id="oauthCopy">Copy</button></p>
+      ${prov('google', 'Google / Gmail', 'Google Cloud console → APIs & Services → Credentials → OAuth client ID (type: Web application). Add the redirect URL above. Enable the Gmail API.')}
+      ${prov('microsoft', 'Microsoft 365 / Outlook / Hotmail', 'Azure portal → App registrations → New registration (Accounts in any organizational directory and personal Microsoft accounts). Add the redirect URL above as a Web platform. Under API permissions add IMAP.AccessAsUser.All, SMTP.Send and offline_access. Create a client secret.')}`;
+    $('#oauthCopy').onclick = () => { navigator.clipboard?.writeText(o.redirect_uri); toast('Copied', 'ok'); };
+    $$('#coOauth .tpl-edit').forEach((d) => {
+      const key = d.dataset.prov;
+      $('[data-save]', d).onclick = async () => { await api.put('/api/mail/oauth/config', { [key + '_client_id']: $('[name=client_id]', d).value.trim(), [key + '_client_secret']: $('[name=client_secret]', d).value }).catch(fail); toast('Saved', 'ok'); loadOauth(); };
+      if ($('[data-clear]', d)) $('[data-clear]', d).onclick = async () => { if (await yesNo('Remove this sign-in?', 'Staff will no longer be able to sign in with it on the web page.')) { await api.put('/api/mail/oauth/config', { [key + '_client_id']: '', [key + '_clear_secret']: 1 }).catch(fail); toast('Removed', 'ok'); loadOauth(); } };
+    });
+  }).catch(() => { $('#coOauth').style.display = 'none'; });
+  loadOauth();
   api.get('/api/mail/templates').then((list) => {
     $('#mailTpl').innerHTML = `<h2>Email texts</h2><p class="small muted">Leave a text empty to use the standard text in the company language. Placeholders such as <span class="code">{{contact}}</span>, <span class="code">{{invoice_number}}</span>, <span class="code">{{amount_open}}</span>, <span class="code">{{date}}</span>, <span class="code">{{time_from}}</span> are filled in automatically.</p>
       ${list.map((t) => `<details class="tpl-edit" data-kind="${t.kind}"><summary><b>${esc(t.label)}</b>${t.subject || t.body ? ' <span class="badge in_progress">own text</span>' : ''}</summary>

@@ -261,7 +261,12 @@ app.post('/api/me/password', wrap((req, res) => {
 }));
 
 // ---------- settings ----------
-app.get('/api/settings', (req, res) => res.json(getSettings()));
+// client secrets (e.g. the Google/Microsoft email sign-in secret) are never returned — only whether one is set
+app.get('/api/settings', (req, res) => {
+  const s = { ...getSettings() };
+  for (const k of Object.keys(s)) if (/_client_secret$/.test(k)) { s[k + '_set'] = !!String(s[k] || '').trim(); delete s[k]; }
+  res.json(s);
+});
 // The update source is locked: it can only be changed by the system creator, who supplies a creator key.
 // Only the SHA-256 of that key is kept here — the key itself is never in the source, returned by any
 // endpoint, stored, or logged. The supplied key is hashed and compared against this digest.
@@ -281,8 +286,14 @@ app.put('/api/settings', role('admin'), wrap((req, res) => {
     if (!creatorKeyOk(creatorKey)) { const e = new FieldError('update_source', 'The update source is locked and can only be changed by the system creator.'); e.status = 403; throw e; }
   }
   const st = db.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
-  for (const [k, v] of Object.entries(body)) st.run(k, String(v ?? ''));
-  res.json(getSettings());
+  for (const [k, v] of Object.entries(body)) {
+    if (/_client_secret$/.test(k) && String(v ?? '').trim() === '') continue; // blank keeps the stored secret
+    if (/_client_secret_set$/.test(k)) continue; // read-only flag echoed back by GET
+    st.run(k, String(v ?? ''));
+  }
+  const out = { ...getSettings() };
+  for (const k of Object.keys(out)) if (/_client_secret$/.test(k)) { out[k + '_set'] = !!String(out[k] || '').trim(); delete out[k]; }
+  res.json(out);
 }));
 
 // ---------- users ----------
