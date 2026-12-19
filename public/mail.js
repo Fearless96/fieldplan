@@ -175,13 +175,16 @@ async function showWebmail(c) {
     c.innerHTML = `<div class="panel" style="padding:8px">${bar.replace('</div>', `<span style="flex:1 1 auto"></span>
         <button type="button" class="btn sm" id="wmReload" title="${tr('Reload')}">↻ ${tr('Reload')}</button>
         <button type="button" class="btn sm" id="wmPop" title="${tr('Open in a separate window')}">↗ ${tr('Window')}</button></div>`)}
-      <webview id="wmView" src="${esc(def)}" partition="persist:webapps" allowpopups style="display:block;width:100%;height:420px;border:1px solid var(--line);border-radius:8px;background:#fff"></webview></div>`;
+      <webview id="wmView" src="${esc(def)}" partition="persist:webapps" allowpopups style="display:flex;width:100%;height:420px;border:1px solid var(--line);border-radius:8px;background:#fff"></webview></div>`;
     const view = $('#wmView');
-    // size the embedded mailbox to exactly fill the window down to the bottom edge (and keep it right on resize)
+    // size the embedded mailbox to exactly fill the window down to the bottom edge (and keep it right on resize).
+    // NOTE: the <webview> MUST be display:flex (not block) — with display:block the guest page's own viewport
+    // stays stuck at ~150px, so the mailbox renders only at the top and leaves a blank area below.
     if (window.__wmFit) { window.removeEventListener('resize', window.__wmFit); window.__wmFit = null; }
     const fit = () => { if (!document.body.contains(view)) { window.removeEventListener('resize', fit); window.__wmFit = null; return; } const top = view.getBoundingClientRect().top; view.style.height = Math.max(380, Math.floor(window.innerHeight - top - 12)) + 'px'; };
     window.__wmFit = fit; window.addEventListener('resize', fit);
     fit(); setTimeout(fit, 0); setTimeout(fit, 200);
+    view.addEventListener('dom-ready', fit);
     const go = (u) => { try { localStorage.setItem('fp_webmail_url', u); } catch (e) {} if (view) view.src = u; };
     $$('[data-wm]', c).forEach((b) => (b.onclick = () => go(b.dataset.wm)));
     $('#wmReload').onclick = () => { try { view.reload(); } catch (e) { view.src = view.src; } };

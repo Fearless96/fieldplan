@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.27.2
+- **Webmail now renders fully — the blank white area is gone.** The embedded mailbox only painted at the top and left the rest of the page white, because the embedded view's own page height stayed stuck at a tiny default. The embed is now laid out so the mailbox fills the whole area top to bottom, and keeps filling when you resize or maximise the window. Verified by an automated Electron test (the embedded page's height now matches the panel exactly, with no gap, before and after resizing).
+
 ## 1.27.1
 - **Webmail now fills the page properly.** The embedded mailbox on the Email page's **Webmail** tab was running past the bottom of the window, leaving a blank white strip. It now sizes itself to fit exactly to the bottom edge, and re-fits when you resize or maximise the window.
 
