@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.26.4
+## 1.27.0
+- **Version-number fix so updates arrive again.** Because of how versions are compared, "1.26.31" counted as *newer* than "1.26.4", so computers on 1.26.31 saw themselves as already up to date and never offered 1.26.4. This release carries the same changes as 1.26.4 (below) under a clearly newer number, so every computer updates to it. From now the numbering stays simple (1.27.0, 1.27.1, …).
+- Includes everything from 1.26.4:
 - **Your webmail, attached right inside the Email page.** The Email page has a new **Webmail** tab. In the installed FieldPlan app your mailbox (Hotmail / Outlook.com, Outlook (Microsoft 365), Gmail, iCloud or Yahoo) now opens *embedded in the page itself* instead of only in a separate pop-out window — pick a provider, and it stays signed in. You can still pop it out into its own window with the **↗ Window** button, and reload it with **↻**. In a normal browser (which can't frame webmail providers) it opens in a window as before.
 - **The Email page opens on your incoming mail.** The default tab is now the replies tab, and it has been renamed from "Received replies" to **"Incoming mail"**, so you land straight on what came in.
 
