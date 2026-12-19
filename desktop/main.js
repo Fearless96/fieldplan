@@ -105,10 +105,15 @@ function openWindow({ newUser = false } = {}) {
   const w = new BrowserWindow({
     width: 1400, height: 900, minWidth: 900, minHeight: 600, show: false, icon: ICON, title: 'FieldPlan', backgroundColor: '#eef2f6', fullscreen: true,
     autoHideMenuBar: false,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), partition, contextIsolation: true, sandbox: true, nodeIntegration: false }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), partition, contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: true }
   });
   windows.add(w);
   w.on('closed', () => windows.delete(w));
+  // webmail embedded in the Email page (<webview>): force the shared signed-in partition and no Node access
+  w.webContents.on('will-attach-webview', (e, webPreferences, params) => {
+    delete webPreferences.preload; webPreferences.nodeIntegration = false; webPreferences.contextIsolation = true;
+    params.partition = 'persist:webapps';
+  });
   // back from the taskbar after "Minimize": return to full screen
   w.on('restore', () => { if (w.__restoreFullScreen) { w.__restoreFullScreen = false; setTimeout(() => { if (!w.isDestroyed()) w.setFullScreen(true); }, 50); } });
   w.on('focus', () => { if (w.__restoreFullScreen && !w.isMinimized()) { w.__restoreFullScreen = false; w.setFullScreen(true); } });
@@ -377,6 +382,14 @@ ipcMain.handle('fp:new-window', (e, newUser) => { openWindow({ newUser: !!newUse
 // Open a website (e.g. your Hotmail/Outlook/Gmail webmail, or another web app) in its own window
 // inside FieldPlan. It uses a persistent session, so once you sign in to the site it stays signed in.
 const webAppWindows = new Set();
+// sign-in pop-ups from the embedded webmail <webview> open as a web window in the same signed-in session
+app.on('web-contents-created', (e, contents) => {
+  if (contents.getType && contents.getType() === 'webview') {
+    contents.setWindowOpenHandler(({ url: u }) => (/^https?:\/\//i.test(u)
+      ? { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 700, autoHideMenuBar: true, webPreferences: { partition: 'persist:webapps', contextIsolation: true, sandbox: true } } }
+      : { action: 'deny' }));
+  }
+});
 ipcMain.handle('fp:open-web', (e, opts) => {
   try {
     const url = String((opts && opts.url) || '');

@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('fieldplanDesktop', {
+  embedWeb: true, // this build can embed webmail in the page via <webview>
   info: () => ipcRenderer.invoke('fp:info'),
   pickFolder: () => ipcRenderer.invoke('fp:pick-folder'),
   discover: () => ipcRenderer.invoke('fp:discover'),

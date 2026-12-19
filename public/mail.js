@@ -132,7 +132,7 @@ new MutationObserver(() => {
 // ---------- Email overview ----------
 route(/^#\/mail$/, async () => {
   const el = page('Email', '<button class="btn" id="mlWeb" title="Open the sign-in page of your mailbox in the browser">🔑 Sign in to email</button><button class="btn" id="mlCheck">↻ Check mailboxes now</button><button class="btn primary" id="mlNew">✉ New email</button>');
-  let tab = 'sent';
+  let tab = 'in';
   el.innerHTML = `<div class="tabs" id="mlT"></div><div id="mlC"></div>`;
   const show = async () => {
     const c = $('#mlC');
@@ -148,13 +148,46 @@ route(/^#\/mail$/, async () => {
       dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('over'); }; dz.ondragleave = () => dz.classList.remove('over');
       dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('over'); if (e.dataTransfer.files[0]) up(e.dataTransfer.files[0]); };
     }
+    if (tab === 'web') await showWebmail(c);
   };
-  tabs($('#mlT'), [['sent', 'Sent'], ['in', 'Received replies']], tab, (k) => { tab = k; show(); });
+  tabs($('#mlT'), [['in', 'Incoming mail'], ['sent', 'Sent'], ['web', 'Webmail']], tab, (k) => { tab = k; show(); });
   show();
   $('#mlNew').onclick = () => composeMail({ kind: 'forward' });
   $('#mlWeb').onclick = () => mailAddressesPopup();
   $('#mlCheck').onclick = async () => { const r = await api.post('/api/mail/check').catch(fail); if (r) { const bad = r.accounts.filter((a) => a.last_error); toast(r.accounts.length ? (bad.length ? 'Checked — problem: ' + bad[0].last_error : 'Mailboxes checked') : 'No mailbox with "read replies" switched on', bad.length ? 'error' : 'ok'); show(); } };
 });
+// list of webmail sites you can open; in the desktop app the chosen one is embedded right in the page
+const WEBMAIL_SITES = [['📨 Hotmail / Outlook.com', 'https://outlook.live.com/mail/'], ['🏢 Outlook (Microsoft 365)', 'https://outlook.office.com/mail/'], ['📧 Gmail', 'https://mail.google.com/'], ['☁️ iCloud', 'https://www.icloud.com/mail'], ['🟣 Yahoo', 'https://mail.yahoo.com/']];
+// Webmail tab: embed the provider's own webmail attached to the Email page (desktop app via <webview>,
+// sharing the same signed-in session as the pop-out window); a normal browser can't frame webmail
+// providers, so it falls back to opening it in a window.
+async function showWebmail(c) {
+  const D = window.fieldplanDesktop;
+  const canEmbed = !!(D && D.embedWeb);
+  // default to a linked account's webmail, else the last choice, else the first site
+  let def = '';
+  try { def = localStorage.getItem('fp_webmail_url') || ''; } catch (e) {}
+  if (!def) { const r = await api.get('/api/mail/accounts').catch(() => null); const w = r && r.accounts && r.accounts.find((a) => a.webmail); def = (w && w.webmail) || WEBMAIL_SITES[0][1]; }
+  const bar = `<div class="flex wrap" style="gap:6px;align-items:center;margin-bottom:8px">
+      <span class="small muted">${tr('Open webmail')}:</span>
+      ${WEBMAIL_SITES.map(([l, u]) => `<button type="button" class="btn sm" data-wm="${esc(u)}">${esc(l)}</button>`).join('')}</div>`;
+  if (canEmbed) {
+    c.innerHTML = `<div class="panel" style="padding:8px">${bar.replace('</div>', `<span style="flex:1 1 auto"></span>
+        <button type="button" class="btn sm" id="wmReload" title="${tr('Reload')}">↻ ${tr('Reload')}</button>
+        <button type="button" class="btn sm" id="wmPop" title="${tr('Open in a separate window')}">↗ ${tr('Window')}</button></div>`)}
+      <webview id="wmView" src="${esc(def)}" partition="persist:webapps" allowpopups style="display:block;width:100%;height:calc(100vh - 230px);min-height:420px;border:1px solid var(--line);border-radius:8px;background:#fff"></webview></div>`;
+    const view = $('#wmView');
+    const go = (u) => { try { localStorage.setItem('fp_webmail_url', u); } catch (e) {} if (view) view.src = u; };
+    $$('[data-wm]', c).forEach((b) => (b.onclick = () => go(b.dataset.wm)));
+    $('#wmReload').onclick = () => { try { view.reload(); } catch (e) { view.src = view.src; } };
+    $('#wmPop').onclick = () => openWebApp((view && view.src) || def, 'Webmail');
+  } else {
+    c.innerHTML = `<div class="panel">
+      <p>${tr('Embedding your webmail inside this page works in the FieldPlan desktop app. Here it opens in a separate window instead.')}</p>
+      ${bar}</div>`;
+    $$('[data-wm]', c).forEach((b) => (b.onclick = () => openWebApp(b.dataset.wm, 'Webmail')));
+  }
+}
 // ---------- sign in to a mailbox (popup): pick your provider, then just your email login ----------
 // Providers you can sign in to with your own email account; each needs an app password instead of the
 // normal web password (the providers block plain IMAP/SMTP logins), so we link straight to where to make one.

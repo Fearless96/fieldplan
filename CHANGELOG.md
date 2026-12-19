@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.26.4
+- **Your webmail, attached right inside the Email page.** The Email page has a new **Webmail** tab. In the installed FieldPlan app your mailbox (Hotmail / Outlook.com, Outlook (Microsoft 365), Gmail, iCloud or Yahoo) now opens *embedded in the page itself* instead of only in a separate pop-out window — pick a provider, and it stays signed in. You can still pop it out into its own window with the **↗ Window** button, and reload it with **↻**. In a normal browser (which can't frame webmail providers) it opens in a window as before.
+- **The Email page opens on your incoming mail.** The default tab is now the replies tab, and it has been renamed from "Received replies" to **"Incoming mail"**, so you land straight on what came in.
+
 ## 1.26.31
 - **Open your webmail right inside FieldPlan.** The "Sign in to email" window now has **"Or just open your webmail in a window"** with one-tap buttons for **Hotmail / Outlook.com, Outlook (Microsoft 365), Gmail, iCloud and Yahoo**. It opens the provider's own website — where you log in exactly as you normally would — so you can read and send straight away, using the information from the website itself. No app password or admin setup needed for this.
 - **A real window on your PC, inside the app.** In the installed FieldPlan app these open in their own window that stays signed in (your login is remembered), so you reach your mailbox — or other web apps — through FieldPlan. In a normal browser they open in a new tab. The **"Webmail ↗"** button next to each linked address now opens the same way.
