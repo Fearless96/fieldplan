@@ -120,9 +120,14 @@ function openWindow({ newUser = false } = {}) {
       if (!config.trayHintShown && Notification.isSupported()) { new Notification({ title: 'FieldPlan keeps running', body: 'FieldPlan stays active in the background (system tray) so mechanics and other computers can keep working.' }).show(); config.trayHintShown = true; saveConfig(); }
     }
   });
-  // print views / files open in their own app window; everything else in the normal browser
+  // print views / files open in their own app window; everything else in the normal browser.
+  // The Google/Microsoft e-mail sign-in opens in its own window on the SAME session partition,
+  // so the account you are already signed in to in FieldPlan is reused (no password re-entry).
   w.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(serverUrl())) return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 900, icon: ICON, autoHideMenuBar: true, webPreferences: { partition, contextIsolation: true, sandbox: true } } };
+    if (url.startsWith(serverUrl())) {
+      const isOauth = url.includes('/api/mail/oauth/');
+      return { action: 'allow', overrideBrowserWindowOptions: { width: isOauth ? 520 : 1000, height: isOauth ? 700 : 900, icon: ICON, autoHideMenuBar: true, title: isOauth ? 'Sign in to your email' : 'FieldPlan', webPreferences: { partition, contextIsolation: true, sandbox: true } } };
+    }
     shell.openExternal(url); return { action: 'deny' };
   });
   w.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(serverUrl())) { e.preventDefault(); shell.openExternal(url); } });
