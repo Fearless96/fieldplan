@@ -207,7 +207,8 @@ function mailSignIn({ onDone, email = '', intro = '', company = false } = {}) {
           { name: 'username', label: 'Username (usually your email address)' }, { name: 'imap_host', label: 'Incoming mail server (IMAP)', placeholder: 'automatic' }, { name: 'imap_port', label: 'IMAP port', type: 'number' },
           { name: 'imap_security', label: 'IMAP security', type: 'select', options: [['ssl', 'SSL/TLS (usually port 993)'], ['starttls', 'STARTTLS (usually port 143)'], ['none', 'None (not recommended)']] }].map((f) => field(f)).join('')}</div></details></form>
     <div id="siMsg" class="small" style="margin-top:8px"></div>
-    <p class="small muted">${tr('Sign in with your own email address and password. For Gmail and Microsoft, use the "Sign in with…" button above when it is shown — it opens the provider\'s own page, so you do not need an app password. iCloud and Yahoo still need an app password (one tap above). The password is stored encrypted on the main computer.')}</p>`,
+    <p class="small muted">${tr('Sign in with your own email address and password. For Gmail and Microsoft, use the "Sign in with…" button above when it is shown — it opens the provider\'s own page, so you do not need an app password. iCloud and Yahoo still need an app password (one tap above). The password is stored encrypted on the main computer.')}</p>
+    <p class="small"><a href="/api/mail/guide.pdf" target="_blank" rel="noopener">📄 <b>${tr('Open the step-by-step sign-in guide (PDF)')}</b> ↗</a></p>`,
     onOpen: (el) => {
       const finishOAuth = async (oauthProvider) => {
         const msg = $('#siMsg', el); msg.innerHTML = `<span class="muted">${esc(tr('Opening the sign-in page…'))}</span>`;
@@ -232,7 +233,10 @@ function mailSignIn({ onDone, email = '', intro = '', company = false } = {}) {
         const hint = $('#siAppHint', el);
         const name = tr(PROV_LABEL[provider] || '');
         const op = PROV_OAUTH[provider];
+        // personal Outlook.com / Hotmail no longer accept a password or app password — only "Sign in with Microsoft"
+        const pwBlocked = provider === 'outlook';
         if (op && oauth[op]) hint.innerHTML = `✅ ${tr('For')} <b class="notr">${esc(name)}</b> ${tr('use the "Sign in with…" button above — no app password needed.')}`;
+        else if (pwBlocked) hint.innerHTML = `⚠️ <b class="notr">${esc(name)}</b> ${tr('can no longer be added with a password or app password. Ask your administrator to switch on "Sign in with Microsoft".')} <a href="/api/mail/guide.pdf" target="_blank" rel="noopener"><b>${tr('Open the guide')} ↗</b></a>`;
         else if (provider && b.dataset.app) hint.innerHTML = `🔑 <b class="notr">${esc(name)}</b> ${tr('needs an app password.')} <a href="${esc(b.dataset.app)}" target="_blank" rel="noopener"><b>${tr('Create an app password')} ↗</b></a>`;
         else if (provider === '' && b.dataset.p === '') hint.innerHTML = `<span class="muted">${tr('The servers are detected automatically from your email address.')}</span>`;
         else hint.innerHTML = '';
