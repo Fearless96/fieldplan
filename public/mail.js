@@ -71,14 +71,14 @@ route(/^#\/account$/, async () => {
   if ($('#accLog')) api.get('/api/mail/log').then((rows) => { rows = rows.filter((x) => x.user_name === ME.name).slice(0, 30); $('#accLog').innerHTML = `<h2>Emails I sent</h2>${mailLogTable(rows)}`; }).catch(() => {});
 });
 function mailLogTable(rows) {
-  return rows.length ? `<table class="list"><tbody>${rows.map((m) => `<tr><td class="nowrap muted small">${fmt.dt(m.created_at)}</td><td><b>${esc(m.subject)}</b><div class="small muted">→ ${esc(m.to_addr)}${m.cc ? ' · cc ' + esc(m.cc) : ''}${JSON.parse(m.attachments || '[]').length ? ' · 📎 ' + JSON.parse(m.attachments).map(esc).join(', ') : ''}</div></td><td>${m.status === 'sent' ? '<span class="badge accepted">sent</span>' : `<span class="badge rejected" title="${esc(m.error)}">failed</span>`}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No emails yet</div>';
+  return rows.length ? `<table class="list"><tbody>${rows.map((m) => `<tr><td class="nowrap muted small">${fmt.dt(m.created_at)}</td><td><b>${esc(m.subject)}</b><div class="small muted">→ ${esc(m.to_addr)}${m.cc ? ' · cc ' + esc(m.cc) : ''}${JSON.parse(m.attachments || '[]').length ? ' · 📎 ' + JSON.parse(m.attachments).map(esc).join(', ') : ''}</div></td><td>${m.status === 'sent' ? '<span class="badge accepted">sent</span>' : `<span class="badge rejected" title="${esc(m.error)}">failed</span>`}${m.via === 'webmail' ? ' <span class="badge" title="' + tr('Handed to your web mail to send') + '">🌐</span>' : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No emails yet</div>';
 }
 
 // ---------- compose & send ----------
 async function composeMail({ kind = 'forward', entity_type, entity_id, onSent } = {}) {
   if (!can('email.send')) return toast('You do not have permission to send emails', 'error');
   const st = await api.get('/api/mail/status');
-  if (!st.can_send) return mailSignIn({ intro: 'To send emails, sign in with your mailbox first.', onDone: () => composeMail({ kind, entity_type, entity_id, onSent }) });
+  // No SMTP mailbox linked? You can still send through your own web mail; otherwise offer to sign in.
   const m = await api.get(`/api/mail/compose?kind=${kind}&entity_type=${entity_type || ''}&entity_id=${entity_id || ''}`);
   const hist = entity_type ? await api.get(`/api/mail/log?entity_type=${entity_type}&entity_id=${entity_id}`).catch(() => []) : [];
   modal({ title: `✉ ${MAIL_KIND_LABEL[kind] || 'Email'}`, wide: true,
@@ -87,13 +87,28 @@ async function composeMail({ kind = 'forward', entity_type, entity_id, onSent } 
         { name: 'subject', label: 'Subject *', required: true, value: m.subject, wide: true }, { name: 'body', label: 'Message', type: 'textarea', value: m.body, wide: true, rows: 12 }])}
       ${m.attachments.length ? `<h3>Attachments</h3><div class="att-pick">${m.attachments.map((a) => `<label class="check"><input type="checkbox" value="${esc(a.key)}" ${a.checked ? 'checked' : ''}> 📎 <span class="notr">${esc(a.label)}</span></label>`).join('')}</div>` : ''}</form>
       ${hist.length ? `<details style="margin-top:12px"><summary class="small">Earlier emails about this (${hist.length})</summary>${mailLogTable(hist)}</details>` : ''}`,
-    buttons: [{ label: 'Cancel' }, { label: 'Send', cls: 'primary', onClick: async (c, el) => {
-      const d = readForm($('#cmF', el));
-      const attachments = $$('.att-pick input:checked', el).map((i) => i.value);
-      toast('Sending…');
-      const r = await api.post('/api/mail/send', { ...d, attachments, kind, entity_type, entity_id, customer_id: m.customer_id, ref: m.ref });
-      c(); toast('Email sent', 'ok'); onSent?.(r);
-    } }] });
+    buttons: [{ label: 'Cancel' },
+      { label: '🌐 Send via web mail', onClick: async (c, el) => {
+        const d = readForm($('#cmF', el));
+        const attachments = $$('.att-pick input:checked', el).map((i) => i.value);
+        let webmail_url = ''; try { webmail_url = localStorage.getItem('fp_webmail_url') || ''; } catch (e) {}
+        toast('Opening your web mail…');
+        const r = await api.post('/api/mail/webmail-send', { ...d, attachments, webmail_url, kind, entity_type, entity_id, customer_id: m.customer_id, ref: m.ref }).catch(fail);
+        if (!r) return;
+        // attachments can't be put into a compose link by any provider, so download them to attach by hand
+        for (const a of (r.attachments || [])) { try { const lk = document.createElement('a'); lk.href = a.download_url; lk.download = a.name || ''; document.body.appendChild(lk); lk.click(); lk.remove(); } catch (e) {} await new Promise((res) => setTimeout(res, 400)); }
+        openWebApp(r.url, 'Webmail');
+        c(); onSent?.(r);
+        toast((r.attachments && r.attachments.length) ? tr('Opened in your web mail — attach the downloaded file(s), then press Send') : tr('Opened in your web mail — check it and press Send'), 'ok');
+      } },
+      (st.can_send ? { label: 'Send', cls: 'primary', onClick: async (c, el) => {
+        const d = readForm($('#cmF', el));
+        const attachments = $$('.att-pick input:checked', el).map((i) => i.value);
+        toast('Sending…');
+        const r = await api.post('/api/mail/send', { ...d, attachments, kind, entity_type, entity_id, customer_id: m.customer_id, ref: m.ref });
+        c(); toast('Email sent', 'ok'); onSent?.(r);
+      } } : { label: '✉ Sign in to send directly', onClick: async (c) => { c(); mailSignIn({ intro: 'Link your mailbox to let FieldPlan send automatically. Or use "Send via web mail" to send from your own webmail.', onDone: () => composeMail({ kind, entity_type, entity_id, onSent }) }); } })
+    ] });
 }
 
 // ---------- email buttons on the record pages ----------
@@ -136,7 +151,7 @@ route(/^#\/mail$/, async () => {
   el.innerHTML = `<div class="tabs" id="mlT"></div><div id="mlC"></div>`;
   const show = async () => {
     const c = $('#mlC');
-    if (tab === 'sent') { const rows = await api.get('/api/mail/log'); c.innerHTML = `<div class="panel flush">${rows.length ? `<table class="list"><thead><tr><th>Date</th><th>Subject / recipient</th><th>Type</th><th>By</th><th>Status</th></tr></thead><tbody>${rows.map((m) => `<tr><td class="nowrap small">${fmt.dt(m.created_at)}</td><td><b>${esc(m.subject)}</b><div class="small muted">→ ${esc(m.to_addr)}${JSON.parse(m.attachments || '[]').length ? ' · 📎 ' + JSON.parse(m.attachments).map(esc).join(', ') : ''}</div></td><td>${esc(MAIL_KIND_LABEL[m.kind] || m.kind || '')}${m.entity_type ? ` ${mailEntityLink(m.entity_type, m.entity_id)}` : ''}</td><td>${esc(m.user_name || 'automatic')}</td><td>${m.status === 'sent' ? '<span class="badge accepted">sent</span>' : `<span class="badge rejected">failed</span><div class="small" style="color:var(--bad)">${esc(m.error)}</div>`}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No emails sent yet</div>'}</div>`; }
+    if (tab === 'sent') { const rows = await api.get('/api/mail/log'); c.innerHTML = `<div class="panel flush">${rows.length ? `<table class="list"><thead><tr><th>Date</th><th>Subject / recipient</th><th>Type</th><th>By</th><th>Status</th></tr></thead><tbody>${rows.map((m) => `<tr><td class="nowrap small">${fmt.dt(m.created_at)}</td><td><b>${esc(m.subject)}</b><div class="small muted">→ ${esc(m.to_addr)}${JSON.parse(m.attachments || '[]').length ? ' · 📎 ' + JSON.parse(m.attachments).map(esc).join(', ') : ''}</div></td><td>${esc(MAIL_KIND_LABEL[m.kind] || m.kind || '')}${m.entity_type ? ` ${mailEntityLink(m.entity_type, m.entity_id)}` : ''}</td><td>${esc(m.user_name || 'automatic')}</td><td>${m.status === 'sent' ? '<span class="badge accepted">sent</span>' : `<span class="badge rejected">failed</span><div class="small" style="color:var(--bad)">${esc(m.error)}</div>`}${m.via === 'webmail' ? ` <span class="badge" title="${tr('Handed to your web mail to send')}">🌐 ${tr('web mail')}</span>` : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No emails sent yet</div>'}</div>`; }
     if (tab === 'in') {
       const rows = await api.get('/api/mail/inbox');
       c.innerHTML = `<div class="panel"><p class="small muted">Replies to emails and forms sent by FieldPlan are recognised by their key and stored with the customer, work order or invoice they are about. Mailboxes with "read replies" switched on are checked every few minutes.</p>

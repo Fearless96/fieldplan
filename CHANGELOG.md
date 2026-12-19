@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.27.3
+- **Send any FieldPlan email through your own web mail.** Every email the software prepares — invoices, quotations, payment reminders, appointment confirmations, completed work orders, dunning letters and plain forwards — now has a **🌐 Send via web mail** button next to the normal Send. It opens a ready-made new message in your own webmail (Outlook.com, Microsoft 365, Gmail, Yahoo…) with the recipient, subject and text already filled in; you just press Send there. This works even if you have not linked a mailbox for automatic sending.
+- **Replies still find their way back.** Messages sent this way carry the FieldPlan key in the subject, so the customer's reply is still recognised and filed with the right customer, work order or invoice.
+- **Attachments come along.** Any document that would be attached (the invoice/quotation/work-order PDF, etc.) is downloaded automatically so you can drop it into the web-mail message — no provider lets a link pre-attach files. Emails sent via web mail are shown with a 🌐 mark in the Sent list.
+
 ## 1.27.2
 - **Webmail now renders fully — the blank white area is gone.** The embedded mailbox only painted at the top and left the rest of the page white, because the embedded view's own page height stayed stuck at a tiny default. The embed is now laid out so the mailbox fills the whole area top to bottom, and keeps filling when you resize or maximise the window. Verified by an automated Electron test (the embedded page's height now matches the panel exactly, with no gap, before and after resizing).
 

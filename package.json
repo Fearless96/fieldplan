@@ -1,6 +1,6 @@
 {
   "name": "fieldplan",
-  "version": "1.27.2",
+  "version": "1.27.3",
   "description": "FieldPlan - work orders, planning, quotations, invoicing",
   "main": "desktop/main.js",
   "scripts": {
