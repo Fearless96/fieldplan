@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.26.0
+- **Character size / scaling now 1–5.** The text-size picker shows a clear **"Character size / scaling"** label and its options are now simply **1, 2, 3, 4, 5** (1 = normal) instead of "A Normal / A Large …".
+- **Sign in to email with your own account.** Linking a mailbox now starts by picking your provider — **Gmail, Office 365, Outlook / Hotmail, iCloud or Yahoo** (or "Other") — and then just your email address and password; the mail servers are filled in and tested automatically. Because those providers block plain logins over mail, each one shows a one-tap **"Create an app password"** link straight to the right page. Custom/business domains are still detected automatically.
+
 ## 1.25.0
 - **Separate companies, kept apart.** When you run more than one company under the same FieldPlan, each company's customers, objects, work orders, quotations, invoices, purchase orders and calculations are now walled off: a user only ever sees the data of the companies they are allowed to work in. Switching to a company you have no access to is refused, and you no longer even see other companies in the switcher.
 - **The administrator decides who sees what.** On a user's profile (Users & permissions) there's a new **Company access** section: tick **Access to all companies** to give that account the full picture, or pick exactly which companies the account may open. Administrators always have access to everything. (With only one company this stays out of the way and nothing changes.)

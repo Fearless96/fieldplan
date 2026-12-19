@@ -155,9 +155,23 @@ route(/^#\/mail$/, async () => {
   $('#mlWeb').onclick = () => mailAddressesPopup();
   $('#mlCheck').onclick = async () => { const r = await api.post('/api/mail/check').catch(fail); if (r) { const bad = r.accounts.filter((a) => a.last_error); toast(r.accounts.length ? (bad.length ? 'Checked — problem: ' + bad[0].last_error : 'Mailboxes checked') : 'No mailbox with "read replies" switched on', bad.length ? 'error' : 'ok'); show(); } };
 });
-// ---------- sign in to a mailbox (popup): address + password, the servers are found automatically ----------
+// ---------- sign in to a mailbox (popup): pick your provider, then just your email login ----------
+// Providers you can sign in to with your own email account; each needs an app password instead of the
+// normal web password (the providers block plain IMAP/SMTP logins), so we link straight to where to make one.
+const SIGNIN_PROVIDERS = [
+  ['gmail', 'Gmail', '📧', 'https://myaccount.google.com/apppasswords'],
+  ['m365', 'Office 365', '🏢', 'https://account.microsoft.com/security'],
+  ['outlook', 'Outlook / Hotmail', '✉️', 'https://account.live.com/proofs/AppPassword'],
+  ['icloud', 'iCloud', '☁️', 'https://account.apple.com/account/manage'],
+  ['yahoo', 'Yahoo', '🟣', 'https://login.yahoo.com/account/security/app-passwords'],
+  ['', 'Other', '⚙️', '']
+];
 function mailSignIn({ onDone, email = '', intro = '', company = false } = {}) {
+  let provider = '';
   const m = modal({ title: company ? '✉ Sign in — company email account' : '✉ Sign in to email', body: `${intro ? `<p>${esc(intro)}</p>` : ''}
+    <label class="f"><span>${tr('Your email provider')}</span>
+      <div class="prov-pick" id="siProv">${SIGNIN_PROVIDERS.map(([k, l, ic]) => `<button type="button" class="prov-btn" data-p="${k}" data-app="${esc(SIGNIN_PROVIDERS.find((x) => x[0] === k)[3] || '')}">${ic} ${esc(tr(l))}</button>`).join('')}</div></label>
+    <div id="siAppHint" class="small" style="margin:2px 0 8px"></div>
     <form id="siF" autocomplete="off">${formHtml([{ name: 'email', label: 'Email address *', type: 'email', required: true, value: email, placeholder: 'name@company.com' },
       { name: 'password', label: 'Password / app password *', type: 'password', required: true, attrs: 'autocomplete="new-password"' },
       { name: 'from_name', label: 'Name shown to the recipient', value: company ? (SETTINGS.company_name || '') : ME.name },
@@ -168,10 +182,19 @@ function mailSignIn({ onDone, email = '', intro = '', company = false } = {}) {
           { name: 'username', label: 'Username (usually your email address)' }, { name: 'imap_host', label: 'Incoming mail server (IMAP)', placeholder: 'automatic' }, { name: 'imap_port', label: 'IMAP port', type: 'number' },
           { name: 'imap_security', label: 'IMAP security', type: 'select', options: [['ssl', 'SSL/TLS (usually port 993)'], ['starttls', 'STARTTLS (usually port 143)'], ['none', 'None (not recommended)']] }].map((f) => field(f)).join('')}</div></details></form>
     <div id="siMsg" class="small" style="margin-top:8px"></div>
-    <p class="small muted">Gmail, Outlook, iCloud and Yahoo usually need an app password instead of your normal password. The password is stored encrypted on the main computer.</p>`,
+    <p class="small muted">${tr('Sign in with your own email account. Gmail, Office 365, Outlook, Hotmail, iCloud and Yahoo need an app password (one tap above) instead of your normal password. The password is stored encrypted on the main computer.')}</p>`,
+    onOpen: (el) => {
+      $$('#siProv .prov-btn', el).forEach((b) => (b.onclick = () => {
+        provider = b.dataset.p;
+        $$('#siProv .prov-btn', el).forEach((x) => x.classList.toggle('sel', x === b));
+        const hint = $('#siAppHint', el);
+        hint.innerHTML = provider && b.dataset.app ? `🔑 ${tr('This provider needs an app password.')} <a href="${esc(b.dataset.app)}" target="_blank" rel="noopener"><b>${tr('Create an app password')} ↗</b></a>` : (provider === '' && b.dataset.p === '' ? `<span class="muted">${tr('The servers are detected automatically from your email address.')}</span>` : '');
+      }));
+    },
     buttons: [{ label: 'Cancel' }, { label: 'Sign in', cls: 'primary', onClick: async (c, el) => {
       const d = readForm($('#siF', el)); d.read_replies = !!d.read_replies; d.company = company;
       for (const k of Object.keys(d)) if (d[k] === '' || d[k] === null) delete d[k];
+      if (provider) d.provider = provider;
       const msg = $('#siMsg', el); msg.innerHTML = `<span class="muted">${esc(tr('Searching the mail servers and testing the connection…'))}</span>`;
       const res = await fetch('/api/mail/signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d), credentials: 'same-origin' });
       const r = await res.json().catch(() => ({}));
