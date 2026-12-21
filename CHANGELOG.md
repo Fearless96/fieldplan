@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.27.4
+- **Dutch tax compliance across the whole program.** The bookkeeping now uses the official Belastingdienst VAT codes and the complete set of aangifte rubrieken (1a–1e, 2a, 3a–3c, 4a–4b, 5a–5c), computed in whole euros exactly as the Tax Office requires. Invoices carry a VAT scenario (domestic, reverse charge, EU goods/installation, export, import) so each lands in the right rubriek automatically.
+- **File your VAT return from FieldPlan.** The VAT return page shows every rubriek and can download the return as XBRL and as aangifte XML, the EU sales list as an ICP opgaaf, and the full year as an XAF 3.2 audit file for your accountant. A "File VAT return" button prepares and logs the return. Direct electronic submission to the Belastingdienst over Digipoort/SBR can be switched on in Settings → Tax filing once your own PKIoverheid services certificate is installed on the server; until then FieldPlan prepares the file for Mijn Belastingdienst Zakelijk and never reports a return as filed unless it truly was.
+- **Change general ledger account numbers to the ones your bookkeeper uses — always.** Every GL account can be renumbered at any time, including the VAT, debtor, creditor and revenue accounts. FieldPlan tracks each account by its role, so the journal and the VAT return keep working the moment you renumber. The only thing it refuses is a number already used by another account.
+- Added company RSIN to the company details for correct tax identification.
+
 ## 1.27.3
 - **Send any FieldPlan email through your own web mail.** Every email the software prepares — invoices, quotations, payment reminders, appointment confirmations, completed work orders, dunning letters and plain forwards — now has a **🌐 Send via web mail** button next to the normal Send. It opens a ready-made new message in your own webmail (Outlook.com, Microsoft 365, Gmail, Yahoo…) with the recipient, subject and text already filled in; you just press Send there. This works even if you have not linked a mailbox for automatic sending.
 - **Replies still find their way back.** Messages sent this way carry the FieldPlan key in the subject, so the customer's reply is still recognised and filed with the right customer, work order or invoice.

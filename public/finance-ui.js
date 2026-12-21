@@ -279,15 +279,37 @@ function revenueGraph(pairs) {
   return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="max-width:100%;height:160px;overflow:visible"><line x1="' + pad + '" y1="' + (h - pad) + '" x2="' + (w - pad) + '" y2="' + (h - pad) + '" stroke="var(--line,#ccc)"/>' + bars + '</svg>';
 }
 
+const VAT_RUBRIEKEN = ['1a', '1b', '1c', '1d', '1e', '2a', '3a', '3b', '3c', '4a', '4b', '5a', '5b', '5c'];
 async function bkVatReturn(body) {
-  body.innerHTML = `<div class="panel"><div class="flex" style="gap:10px;margin-bottom:10px;align-items:center">Period: ${yearSelect('vrYear')} <select id="vrQ" class="notr" style="width:auto"><option value="">Whole year</option><option value="1">Q1</option><option value="2">Q2</option><option value="3">Q3</option><option value="4">Q4</option></select></div><div id="vrOut"><div class="empty">Loading…</div></div></div>`;
+  body.innerHTML = `<div class="panel"><div class="flex" style="gap:10px;margin-bottom:10px;align-items:center">${tr('Period')}: ${yearSelect('vrYear')} <select id="vrQ" class="notr" style="width:auto"><option value="">${tr('Whole year')}</option><option value="1">Q1</option><option value="2">Q2</option><option value="3">Q3</option><option value="4">Q4</option></select></div><div id="vrOut"><div class="empty">Loading…</div></div></div>`;
+  const periodQs = () => `year=${$('#vrYear').value}${$('#vrQ').value ? '&quarter=' + $('#vrQ').value : ''}`;
   const load = async () => {
-    const r = await api.get(`/api/bookkeeping/vat-return?year=${$('#vrYear').value}${$('#vrQ').value ? '&quarter=' + $('#vrQ').value : ''}`);
+    const r = await api.get(`/api/bookkeeping/vat-return?${periodQs()}`);
     const rb = r.rubrieken;
-    const row = (k) => `<tr><td>${k}</td><td>${esc(rb[k].label)}</td><td class="r">${rb[k].net != null ? fmt.money(rb[k].net) : ''}</td><td class="r"><b>${rb[k].vat != null ? fmt.money(rb[k].vat) : ''}</b></td></tr>`;
-    $('#vrOut').innerHTML = `<table class="list"><thead><tr><th>Rubriek</th><th>Omschrijving</th><th class="r">Bedrag (excl.)</th><th class="r">BTW</th></tr></thead><tbody>${['1a', '1b', '1e', '5a', '5b', '5c'].map(row).join('')}</tbody></table>
-      <p class="small ${rb['5c'].vat >= 0 ? '' : 'pos'}" style="margin-top:8px">${rb['5c'].vat >= 0 ? 'To pay' : 'To receive'}: <b>${fmt.money(Math.abs(rb['5c'].vat))}</b></p>
-      <p class="small muted">${esc(r.note)}</p>`;
+    const row = (k) => `<tr${k === '5a' || k === '5c' ? ' style="border-top:2px solid var(--line,#ccc)"' : ''}><td><b>${k}</b></td><td>${esc(rb[k].label)}</td><td class="r">${rb[k].net != null ? fmt.money(rb[k].net) : ''}</td><td class="r"><b>${rb[k].vat != null ? fmt.money(rb[k].vat) : ''}</b></td></tr>`;
+    const missLabel = { company_vat: tr('VAT number'), company_name: tr('Company name'), company_rsin: 'RSIN', company_coc: tr('CoC number') };
+    const miss = (r.missing_fields || []);
+    const qs = periodQs();
+    $('#vrOut').innerHTML = `${miss.length ? `<div style="margin-bottom:10px;padding:10px 12px;border:1px solid var(--warn);border-left:5px solid var(--warn);border-radius:6px;background:rgba(217,138,28,.08)">⚠ ${tr('Before you can file, add these company details in Settings')}: <b>${miss.map((m) => esc(missLabel[m] || m)).join(', ')}</b></div>` : ''}
+      <table class="list"><thead><tr><th>${tr('Rubriek')}</th><th>${tr('Description')}</th><th class="r">${tr('Amount (excl.)')}</th><th class="r">${tr('VAT')}</th></tr></thead><tbody>${VAT_RUBRIEKEN.map(row).join('')}</tbody></table>
+      <p class="small ${rb['5c'].vat >= 0 ? '' : 'pos'}" style="margin-top:8px">${rb['5c'].vat >= 0 ? tr('To pay') : tr('To receive')}: <b>${fmt.money(Math.abs(rb['5c'].vat))}</b></p>
+      <div class="flex" style="gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn primary" id="vrFile">${tr('File VAT return')}</button>
+        <a class="btn sm" href="/api/bookkeeping/vat-return.xbrl?${qs}" download>${tr('Download')} XBRL</a>
+        <a class="btn sm" href="/api/bookkeeping/vat-return.xml?${qs}" download>${tr('Download')} XML</a>
+        <a class="btn sm" href="/api/bookkeeping/icp.xml?${qs}" download>ICP (EU)</a>
+        <a class="btn sm" href="/api/bookkeeping/auditfile.xaf?${qs}" download>${tr('Audit file')} (XAF)</a>
+      </div>
+      <p class="small muted" style="margin-top:8px">${esc(r.note || '')}</p>`;
+    $('#vrFile').onclick = fileReturn;
+  };
+  const fileReturn = async () => {
+    try {
+      const res = await api.post('/api/bookkeeping/vat-return/file', { year: $('#vrYear').value, quarter: $('#vrQ').value || undefined });
+      if (res.submitted) { toast(tr('VAT return filed with the Tax Office'), 'ok'); load(); return; }
+      modal({ title: tr('File VAT return'), body: `<p>${esc(res.instructions || tr('This VAT return has been prepared. Submit the file below to the Tax Office (Belastingdienst) through Mijn Belastingdienst Zakelijk or your fiscal intermediary.'))}</p>
+        <p class="small">${tr('Amount to pay')}: <b>${fmt.money(Math.abs(res.to_pay || 0))}</b></p>`, buttons: [{ label: tr('Close') }, { label: tr('Download') + ' XBRL', cls: 'primary', onClick: (close) => { downloadText(res.xbrl, res.filename || 'vat-return.xbrl'); close(); } }] });
+    } catch (e) { toast(e.message, 'error'); }
   };
   $('#vrYear').onchange = load; $('#vrQ').onchange = load; load();
 }
@@ -347,12 +369,15 @@ async function bkPaymentBatch(body) {
 }
 function downloadText(text, name) { const b = new Blob([text], { type: 'application/xml' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 
+const GL_ROLES = [['', '— none —'], ['debtors', 'Debtors (receivables)'], ['creditors', 'Creditors (payables)'], ['vat_out_high', 'VAT payable — high'], ['vat_out_low', 'VAT payable — low'], ['vat_out_other', 'VAT payable — other'], ['vat_reverse', 'VAT reverse-charged'], ['vat_in', 'Input VAT (voorbelasting)'], ['vat_suspense', 'VAT suspense (saldo)'], ['rev_high', 'Revenue — high rate'], ['rev_low', 'Revenue — low rate'], ['rev_zero', 'Revenue — 0% / exempt'], ['rev_reverse', 'Revenue — reverse charge'], ['rev_export', 'Revenue — export'], ['rev_eu', 'Revenue — within EU'], ['cost', 'Costs / purchases']];
+const GL_ROLE_LABEL = Object.fromEntries(GL_ROLES.map((r) => r));
 async function bkAccounts(body) {
   const rows = await api.get('/api/gl-accounts?all=1');
   body.innerHTML = `<div class="panel"><div class="flex" style="justify-content:space-between"><h2>General ledger accounts</h2><button class="btn sm" id="glNew">+ Account</button></div>
-    <table class="list"><thead><tr><th>Code</th><th>Name</th><th>Type</th><th>VAT</th><th></th></tr></thead><tbody>
-    ${rows.map((g) => `<tr><td><b>${esc(g.code)}</b></td><td>${esc(g.name)}</td><td>${esc(g.type)}</td><td>${esc(g.vat_code || '')}</td><td class="r"><button class="btn sm" data-edit="${g.id}">Edit</button></td></tr>`).join('')}</tbody></table></div>`;
-  const edit = (g) => modal({ title: g ? 'Edit account' : 'New account', body: `<form id="glF">${formHtml([{ name: 'code', label: 'Account number *', required: true, value: g?.code }, { name: 'name', label: 'Name *', required: true, value: g?.name }, { name: 'type', label: 'Type', type: 'select', value: g?.type, options: [['revenue', 'Revenue'], ['cost', 'Cost'], ['asset', 'Asset'], ['liability', 'Liability'], ['vat', 'VAT'], ['other', 'Other']] }, { name: 'vat_code', label: 'Default VAT rate', value: g?.vat_code }])}</form>`, buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'primary', onClick: async (close, bg) => { const d = readForm($('#glF', bg)); try { if (g) await api.put('/api/gl-accounts/' + g.id, d); else await api.post('/api/gl-accounts', d); close(); toast('Saved', 'ok'); bkAccounts(body); } catch (e) { toast(e.message, 'error'); } } }] });
+    <p class="small muted">${tr('You can change any account number to the one your bookkeeper uses — always, even for the VAT, debtor and revenue accounts. FieldPlan follows each account by its role, so the journal and VAT return keep working after you renumber.')}</p>
+    <table class="list"><thead><tr><th>Code</th><th>Name</th><th>Type</th><th>Role</th><th>VAT</th><th></th></tr></thead><tbody>
+    ${rows.map((g) => `<tr><td><b>${esc(g.code)}</b></td><td>${esc(g.name)}</td><td>${esc(g.type)}</td><td class="small muted">${esc(GL_ROLE_LABEL[g.role || ''] || g.role || '')}</td><td>${esc(g.vat_code || '')}</td><td class="r"><button class="btn sm" data-edit="${g.id}">Edit</button></td></tr>`).join('')}</tbody></table></div>`;
+  const edit = (g) => modal({ title: g ? 'Edit account' : 'New account', body: `<form id="glF">${formHtml([{ name: 'code', label: 'Account number *', required: true, value: g?.code }, { name: 'name', label: 'Name *', required: true, value: g?.name }, { name: 'type', label: 'Type', type: 'select', value: g?.type, options: [['revenue', 'Revenue'], ['cost', 'Cost'], ['asset', 'Asset'], ['liability', 'Liability'], ['vat', 'VAT'], ['other', 'Other']] }, { name: 'role', label: 'Role (how FieldPlan uses it)', type: 'select', value: g?.role || '', options: GL_ROLES }, { name: 'vat_code', label: 'Default VAT rate', value: g?.vat_code }])}<p class="small muted">${tr('Changing the account number is always allowed.')}</p></form>`, buttons: [{ label: 'Cancel' }, { label: 'Save', cls: 'primary', onClick: async (close, bg) => { const d = readForm($('#glF', bg)); try { if (g) await api.put('/api/gl-accounts/' + g.id, d); else await api.post('/api/gl-accounts', d); close(); toast('Saved', 'ok'); bkAccounts(body); } catch (e) { toast(e.message, 'error'); } } }] });
   $('#glNew').onclick = () => edit(null);
   $$('[data-edit]', body).forEach((b) => (b.onclick = () => edit(rows.find((x) => x.id === Number(b.dataset.edit)))));
 }
