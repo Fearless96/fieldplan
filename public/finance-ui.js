@@ -240,9 +240,9 @@ route(/^#\/bookkeeping$/, async () => {
   const tb = document.createElement('div'); tb.className = 'tabs'; el.appendChild(tb);
   const body = document.createElement('div'); el.appendChild(body);
   const views = {
-    revenue: bkRevenue, vat: bkVatReturn, journal: bkJournal, receivables: bkReceivables, payables: bkPayables, reconcile: bkReconcile, batch: bkPaymentBatch, accounts: bkAccounts, vatcodes: bkVatCodes, close: yearCloseView
+    revenue: bkRevenue, vat: bkVatReturn, vpb: bkVpbReturn, journal: bkJournal, receivables: bkReceivables, payables: bkPayables, reconcile: bkReconcile, batch: bkPaymentBatch, accounts: bkAccounts, vatcodes: bkVatCodes, close: yearCloseView
   };
-  tabs(tb, [['revenue', 'Revenue'], ['vat', 'VAT return'], ['journal', 'Journal'], ['receivables', 'Debtors'], ['payables', 'Creditors'], ['reconcile', 'Reconciliation'], ['batch', 'Payment batch'], ['accounts', 'GL accounts'], ['vatcodes', 'VAT codes'], ['close', 'Year-end close']], 'revenue', (k) => views[k](body));
+  tabs(tb, [['revenue', 'Revenue'], ['vat', 'VAT return'], ['vpb', 'Corporation tax'], ['journal', 'Journal'], ['receivables', 'Debtors'], ['payables', 'Creditors'], ['reconcile', 'Reconciliation'], ['batch', 'Payment batch'], ['accounts', 'GL accounts'], ['vatcodes', 'VAT codes'], ['close', 'Year-end close']], 'revenue', (k) => views[k](body));
   bkRevenue(body);
 });
 
@@ -312,6 +312,81 @@ async function bkVatReturn(body) {
     } catch (e) { toast(e.message, 'error'); }
   };
   $('#vrYear').onchange = load; $('#vrQ').onchange = load; load();
+}
+
+async function bkVpbReturn(body) {
+  body.innerHTML = `<div class="panel"><div class="flex" style="gap:10px;margin-bottom:10px;align-items:center">${tr('Year')}: ${yearSelect('vpYear')}</div><div id="vpOut"><div class="empty">Loading…</div></div></div>`;
+  let adj = [];
+  const load = async () => {
+    const year = $('#vpYear').value;
+    const r = await api.get('/api/bookkeeping/vpb-return?year=' + year);
+    adj = (r.vpb.adjustments || []).map((a) => ({ label: a.label, amount: a.amount }));
+    const v = r.vpb, b = r.breakdown, miss = r.missing_fields || [];
+    const fmtPct = (x) => (x * 100).toFixed(1).replace(/\.0$/, '') + '%';
+    $('#vpOut').innerHTML = `
+      ${!r.liable ? `<div style="margin-bottom:10px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel)">ℹ ${tr('This company is not marked as liable for corporation tax (it may be a sole proprietorship or partnership that files income tax instead). You can still prepare a return; change this in Settings → Tax filing.')}</div>` : ''}
+      ${miss.length ? `<div style="margin-bottom:10px;padding:10px 12px;border:1px solid var(--warn);border-left:5px solid var(--warn);border-radius:6px;background:rgba(217,138,28,.08)">⚠ ${tr('Before you can file, add these company details in Settings')}: <b>${miss.map((m) => esc(m === 'company_rsin' ? 'RSIN' : m === 'company_name' ? tr('Company name') : m)).join(', ')}</b></div>` : ''}
+      <div class="panel" style="background:var(--panel)"><h3>${tr('Result from your bookkeeping')} (${esc(year)})</h3>
+        <table class="list"><tbody>
+          <tr><td>${tr('Revenue (invoices)')}</td><td class="r">${fmt.money(b.revenue)}</td></tr>
+          <tr><td>${tr('Costs (purchase/cost invoices)')}</td><td class="r">− ${fmt.money(b.cost)}</td></tr>
+          <tr style="border-top:1px solid var(--line)"><td><b>${tr('Result before tax')}</b></td><td class="r"><b>${fmt.money(b.result)}</b></td></tr>
+        </tbody></table>
+        <label class="small" style="display:block;margin-top:8px">${tr('Override result before tax (optional — use your accountant\'s figure incl. wages, depreciation, etc.)')}<br><input type="number" step="1" id="vpOverride" class="notr" style="width:200px" value="${r.result_override != null ? r.result_override : ''}" placeholder="${b.result}"></label>
+      </div>
+      <div class="panel" style="background:var(--panel)"><h3>${tr('Fiscal corrections')}</h3>
+        <p class="small muted">${tr('Add amounts that raise taxable profit (e.g. non-deductible costs) as positive, and deductions (e.g. investment deduction) as negative.')}</p>
+        <table class="list" id="vpAdj"><tbody></tbody></table>
+        <button class="btn sm" id="vpAddAdj" type="button">+ ${tr('Add correction')}</button>
+        <label class="small" style="display:block;margin-top:10px">${tr('Losses to carry forward from earlier years (opening balance)')}<br><input type="number" step="1" id="vpLoss" class="notr" style="width:200px" value="${v.openingLoss || 0}"></label>
+        <label class="small" style="display:block;margin-top:8px">${tr('Notes')}<br><textarea id="vpNotes" class="notr" style="width:100%;max-width:520px;height:48px">${esc(r.notes || '')}</textarea></label>
+        <div style="margin-top:10px"><button class="btn primary" id="vpSave" type="button">${tr('Recalculate & save')}</button></div>
+      </div>
+      <div class="panel"><h3>${tr('Corporation tax calculation')} ${v.assumed ? `<span class="small muted">(${tr('rates assumed from')} ${v.assumed})</span>` : ''}</h3>
+        <table class="list"><tbody>
+          <tr><td>${tr('Result before tax')}</td><td class="r">${fmt.money(v.commercialResult)}</td></tr>
+          <tr><td>${tr('Fiscal corrections')}</td><td class="r">${fmt.money(v.adjustmentsTotal)}</td></tr>
+          <tr style="border-top:1px solid var(--line)"><td><b>${tr('Taxable profit')}</b></td><td class="r"><b>${fmt.money(v.fiscalProfit)}</b></td></tr>
+          <tr><td>${tr('Losses set off')}</td><td class="r">− ${fmt.money(v.lossUsed)}</td></tr>
+          <tr style="border-top:1px solid var(--line)"><td><b>${tr('Taxable amount')}</b></td><td class="r"><b>${fmt.money(v.taxableAmount)}</b></td></tr>
+          <tr><td>${fmt.money(v.taxableLow)} × ${fmtPct(v.lowRate)} (${tr('up to')} ${fmt.money(v.bracketLimit)})</td><td class="r">${fmt.money(v.taxLow)}</td></tr>
+          ${v.taxableHigh ? `<tr><td>${fmt.money(v.taxableHigh)} × ${fmtPct(v.highRate)}</td><td class="r">${fmt.money(v.taxHigh)}</td></tr>` : ''}
+          <tr style="border-top:2px solid var(--line,#ccc)"><td><b>${tr('Corporation tax due')}</b></td><td class="r"><b>${fmt.money(v.taxDue)}</b></td></tr>
+          ${v.closingLoss ? `<tr><td class="small muted">${tr('Losses remaining to carry forward')}</td><td class="r small muted">${fmt.money(v.closingLoss)}</td></tr>` : ''}
+        </tbody></table>
+        <div class="flex" style="gap:8px;margin-top:12px;flex-wrap:wrap">
+          <button class="btn primary" id="vpFile" type="button">${tr('File corporation tax return')}</button>
+          <a class="btn sm" href="/api/bookkeeping/vpb-return.xbrl?year=${esc(year)}" download>${tr('Download')} XBRL</a>
+          <a class="btn sm" href="/api/bookkeeping/vpb-return.xml?year=${esc(year)}" download>${tr('Download')} XML</a>
+        </div>
+        <p class="small muted" style="margin-top:8px">${esc(r.note || '')}</p>
+      </div>`;
+    renderAdj();
+    $('#vpAddAdj').onclick = () => { adj.push({ label: '', amount: 0 }); renderAdj(); };
+    $('#vpSave').onclick = save;
+    $('#vpFile').onclick = fileReturn;
+  };
+  const renderAdj = () => {
+    const tb = $('#vpAdj tbody', body); if (!tb) return;
+    tb.innerHTML = adj.map((a, i) => `<tr><td><input class="notr vpAdjL" data-i="${i}" style="width:100%" value="${esc(a.label)}" placeholder="${tr('Description')}"></td><td style="width:140px"><input type="number" step="1" class="notr vpAdjA" data-i="${i}" style="width:120px" value="${a.amount}"></td><td class="r" style="width:30px"><button class="btn sm vpAdjX" data-i="${i}" type="button">✕</button></td></tr>`).join('') || `<tr><td colspan="3" class="small muted">${tr('No corrections')}</td></tr>`;
+    $$('.vpAdjL', body).forEach((e) => (e.oninput = () => { adj[Number(e.dataset.i)].label = e.value; }));
+    $$('.vpAdjA', body).forEach((e) => (e.oninput = () => { adj[Number(e.dataset.i)].amount = Number(e.value) || 0; }));
+    $$('.vpAdjX', body).forEach((e) => (e.onclick = () => { adj.splice(Number(e.dataset.i), 1); renderAdj(); }));
+  };
+  const save = async () => {
+    try {
+      await api.put('/api/bookkeeping/vpb-return?year=' + $('#vpYear').value, { opening_loss: Number($('#vpLoss').value) || 0, result_override: $('#vpOverride').value === '' ? '' : Number($('#vpOverride').value), adjustments: adj.filter((a) => a.label || a.amount), notes: $('#vpNotes').value });
+      toast(tr('Saved'), 'ok'); load();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  const fileReturn = async () => {
+    try {
+      const res = await api.post('/api/bookkeeping/vpb-return/file', { year: $('#vpYear').value });
+      if (res.submitted) { toast(tr('Corporation tax return filed with the Tax Office'), 'ok'); load(); return; }
+      modal({ title: tr('File corporation tax return'), body: `<p>${esc(res.instructions || '')}</p><p class="small">${tr('Amount to pay')}: <b>${fmt.money(Math.abs(res.to_pay || 0))}</b></p>`, buttons: [{ label: tr('Close') }, { label: tr('Download') + ' XBRL', cls: 'primary', onClick: (close) => { downloadText(res.xbrl, res.filename || 'vpb-aangifte.xbrl'); close(); } }] });
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  $('#vpYear').onchange = load; load();
 }
 
 async function bkJournal(body) {
